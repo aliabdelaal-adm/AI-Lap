@@ -1,0 +1,99 @@
+{
+  "upstream": {
+    "repo_url": "https://github.com/MeiGen-AI/InfiniteTalk.git",
+    "commit": "50aa0a94184315407a991ae804d9b58d6d311ba8",
+    "commit_date": "2026-05-22",
+    "entrypoint": "generate_infinitetalk.py",
+    "fallback_archive": "InfiniteTalk-main.zip"
+  },
+  "software": {
+    "python": "3.10",
+    "torch": "2.4.1",
+    "torchvision": "0.19.1",
+    "torchaudio": "2.4.1",
+    "torch_cuda": "12.1",
+    "torch_index_url": "https://download.pytorch.org/whl/cu121",
+    "xformers": "0.0.28",
+    "flash_attn": "2.7.4.post1",
+    "source": "Upstream README 'Installation' section at the pinned commit"
+  },
+  "weights": [
+    {
+      "id": "wan-i2v-14b-480p",
+      "role": "base model",
+      "hf_repo": "Wan-AI/Wan2.1-I2V-14B-480P",
+      "revision": null,
+      "local_subdir": "Wan2.1-I2V-14B-480P",
+      "required_files": [
+        "config.json",
+        "Wan2.1_VAE.pth",
+        "models_t5_umt5-xxl-enc-bf16.pth",
+        "models_clip_open-clip-xlm-roberta-large-vit-huge-14.pth",
+        "diffusion_pytorch_model-00001-of-00007.safetensors",
+        "diffusion_pytorch_model-00002-of-00007.safetensors",
+        "diffusion_pytorch_model-00003-of-00007.safetensors",
+        "diffusion_pytorch_model-00004-of-00007.safetensors",
+        "diffusion_pytorch_model-00005-of-00007.safetensors",
+        "diffusion_pytorch_model-00006-of-00007.safetensors",
+        "diffusion_pytorch_model-00007-of-00007.safetensors"
+      ],
+      "required_dirs": ["google/umt5-xxl", "xlm-roberta-large"],
+      "download": {"patterns": null, "extra": []},
+      "size_bytes": null,
+      "license_status": "Not verified here (Hugging Face unreachable from the review environment). Review the model card before hosted use.",
+      "evidence": "File names derived from wan/configs/wan_multitalk_14B.py and wan/multitalk.py at the pinned commit; download command from upstream README."
+    },
+    {
+      "id": "chinese-wav2vec2-base",
+      "role": "audio encoder",
+      "hf_repo": "TencentGameMate/chinese-wav2vec2-base",
+      "revision": null,
+      "local_subdir": "chinese-wav2vec2-base",
+      "required_files": ["config.json", "preprocessor_config.json", "model.safetensors"],
+      "required_dirs": [],
+      "download": {
+        "patterns": null,
+        "extra": [{"filename": "model.safetensors", "revision": "refs/pr/1"}]
+      },
+      "size_bytes": null,
+      "license_status": "Not verified here; unresolved. Block commercial use until the model card is reviewed.",
+      "evidence": "Upstream README downloads model.safetensors from refs/pr/1 (an unreviewed community PR revision); config files are required by transformers from_pretrained(local_files_only=True)."
+    },
+    {
+      "id": "infinitetalk-single",
+      "role": "InfiniteTalk audio-condition weights (single speaker)",
+      "hf_repo": "MeiGen-AI/InfiniteTalk",
+      "revision": null,
+      "local_subdir": "InfiniteTalk",
+      "required_files": ["single/infinitetalk.safetensors"],
+      "required_dirs": [],
+      "download": {"patterns": ["single/infinitetalk.safetensors"], "extra": []},
+      "size_bytes": null,
+      "license_status": "Upstream README states Apache-2.0; per-file card not verified here.",
+      "evidence": "Path used in upstream README single-GPU command."
+    },
+    {
+      "id": "infinitetalk-single-fp8",
+      "role": "optional fp8 quantised weights (lower memory)",
+      "hf_repo": "MeiGen-AI/InfiniteTalk",
+      "revision": null,
+      "local_subdir": "InfiniteTalk",
+      "optional": true,
+      "required_files": [
+        "quant_models/infinitetalk_single_fp8.safetensors",
+        "quant_models/infinitetalk_single_fp8.json"
+      ],
+      "required_dirs": [],
+      "download": {
+        "patterns": [
+          "quant_models/infinitetalk_single_fp8.safetensors",
+          "quant_models/infinitetalk_single_fp8.json"
+        ],
+        "extra": []
+      },
+      "size_bytes": null,
+      "license_status": "Same as the InfiniteTalk repository; not verified per file.",
+      "evidence": "Path used in upstream README quantisation command; multitalk.py derives the .json map path from the .safetensors name."
+    }
+  ]
+}

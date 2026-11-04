@@ -151,3 +151,13 @@ class JobStore:
                 (utc_now(), job_id, owner_id),
             )
         return cursor.rowcount == 1
+
+    def fail_interrupted(self, error: str) -> int:
+        """Fail jobs orphaned by a restart (workers live in-process)."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE jobs SET status = 'failed', error = ?, updated_at = ? "
+                "WHERE status IN ('waiting', 'running')",
+                (error, utc_now()),
+            )
+        return cursor.rowcount

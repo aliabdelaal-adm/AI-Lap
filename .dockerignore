@@ -1,0 +1,11 @@
+.git
+.venv
+data
+engines/infinitetalk/weights
+engines/infinitetalk/venv
+engines/infinitetalk/src
+__pycache__
+.env
+.env.*
+*.safetensors
+*.pth

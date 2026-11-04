@@ -23,7 +23,7 @@
     <h1 id="title">إعلان ناطق</h1>
     <button id="language" type="button">English</button>
   </div>
-  <p id="intro" class="note">ارفع صورة شخصية وتسجيلًا صوتيًا، وأضف صورة منتج اختياريًا ووصفًا للمشهد. لم يُوصّل محرك فيديو بعد؛ لن يتم إنشاء فيديو حتى يُضبط محرك حقيقي.</p>
+  <p id="intro" class="note">ارفع صورة شخصية وتسجيلًا صوتيًا مع وصف للمشهد. يُستخدم وصف المشهد كنص توجيه للمحرك. صورة المنتج غير مدعومة في المحرك الحالي (InfiniteTalk)، ولا تتوفر نسبة تقدم؛ قد يفشل التوليد أو لا يتوفر المحرك على هذا الخادم.</p>
   <form id="job-form">
     <label for="token" id="token-label">رمز API</label>
     <input id="token" type="password" autocomplete="off" required>
@@ -42,13 +42,13 @@
 <script>
   const labels = {
     ar: {
-      title: "إعلان ناطق", intro: "ارفع صورة شخصية وتسجيلًا صوتيًا، وأضف صورة منتج اختياريًا ووصفًا للمشهد. لم يُوصّل محرك فيديو بعد؛ لن يتم إنشاء فيديو حتى يُضبط محرك حقيقي.",
-      token: "رمز API", image: "صورة الشخصية (PNG أو JPEG أو WebP)", product: "صورة المنتج (اختيارية)",
+      title: "إعلان ناطق", intro: "ارفع صورة شخصية وتسجيلًا صوتيًا مع وصف للمشهد. يُستخدم وصف المشهد كنص توجيه للمحرك. صورة المنتج غير مدعومة في المحرك الحالي (InfiniteTalk)، ولا تتوفر نسبة تقدم؛ قد يفشل التوليد أو لا يتوفر المحرك على هذا الخادم.",
+      token: "رمز API", image: "صورة الشخصية (PNG أو JPEG أو WebP)", product: "صورة المنتج (غير مدعومة في المحرك الحالي)",
       audio: "التسجيل الصوتي (WAV أو MP3 أو M4A)", scene: "وصف المشهد", submit: "إرسال المهمة", toggle: "English"
     },
     en: {
-      title: "Talking advertisement", intro: "Upload a portrait and recorded audio, and add a product image if needed. A scene description is required. No video engine is connected yet.",
-      token: "API token", image: "Portrait (PNG, JPEG, or WebP)", product: "Product image (optional)",
+      title: "Talking advertisement", intro: "Upload a portrait and recorded audio with a scene description. The scene description is used as the engine's text prompt. The current engine (InfiniteTalk) does not use a product image, reports no progress percentage, and may be unavailable or fail on this server.",
+      token: "API token", image: "Portrait (PNG, JPEG, or WebP)", product: "Product image (not supported by the current engine)",
       audio: "Recorded audio (WAV, MP3, or M4A)", scene: "Scene description", submit: "Submit job", toggle: "العربية"
     }
   };
@@ -67,6 +67,11 @@
     })) document.getElementById(id).textContent = value;
     document.querySelector("#language").textContent = text.toggle;
   }
+  fetch("/health").then(r => r.json()).then(health => {
+    if (health.capabilities && health.capabilities.product_image === false) {
+      document.querySelector("#product").disabled = true;
+    }
+  }).catch(() => {});
   document.querySelector("#language").addEventListener("click", () => setLanguage(language === "ar" ? "en" : "ar"));
   document.querySelector("#job-form").addEventListener("submit", async (event) => {
     event.preventDefault();

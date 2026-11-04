@@ -5,7 +5,11 @@ from typing import Any, Protocol
 
 
 class EngineUnavailable(RuntimeError):
-    pass
+    """The engine cannot run (not configured, missing weights/software)."""
+
+
+class EngineFailure(RuntimeError):
+    """The engine ran (or tried to) and did not produce a valid result."""
 
 
 class VideoEngine(Protocol):

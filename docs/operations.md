@@ -2,17 +2,17 @@
 
 ## Verified in this workspace
 
-- Python 3.12.3, four CPU cores, about 15 GiB system RAM, and no visible NVIDIA GPU.
-- The repository contains no InfiniteTalk source archive, model cache, checkpoint, or existing application code.
+- Python 3.12.3, four CPU cores, about 7.46 GiB system RAM visible to the latest preflight, and no NVIDIA GPU/`nvidia-smi`.
+- The repository contains an InfiniteTalk source archive (`InfiniteTalk-main.zip`, pinned commit); no model cache or checkpoint exists. The adapter and preflight/setup tooling are implemented (see `infinitetalk.md`).
 - No model weights or expensive cloud resources were downloaded or started.
 - InfiniteTalk upstream instructions specify Python 3.10 and PyTorch 2.4.1/CUDA 12.1; the service requirements are intentionally separate from that uninstalled model stack.
-- No inference-time, VRAM, quality, cost, Arabic/Emirati, or training benchmark was run. Video generation is **not tested on GPU**.
+- No inference-time, VRAM, quality, cost, Arabic/Emirati, or training benchmark was run. Video generation is **not tested on GPU**. The Dockerfile exists; no image was built or tested.
 
 ## Resource and cost policy
 
 Do not guess VRAM, storage, output cost, or accepted-video cost. Obtain exact weight sizes/checksums from the selected artifact host, measure a small authorized inference on the selected GPU, and include failed attempts in cost-per-accepted-output estimates. The Wan upstream README reports a 1.3B text-to-video example; that is not an InfiniteTalk benchmark and does not establish this pipeline's needs.
 
-No model downloads or paid compute are part of setup. Before downloading, record file size, revision, license, checksum if supplied, destination/cache, and required user authorization. Keep model weights out of Git.
+No model downloads or paid compute happen automatically; `scripts/download_infinitetalk_weights.py` only downloads with `--yes`. Before downloading, record file size, revision, license, checksum if supplied, destination/cache, and required user authorization. Keep model weights out of Git.
 
 ## Evaluation plan (not yet run)
 
@@ -23,7 +23,7 @@ For the same input and seed where supported, compare the base adapter and any tu
 | Integration / experiment | Status | Evidence |
 |---|---|---|
 | FastAPI upload/job skeleton | Programmed | Unit/API tests in `tests/`; CPU only |
-| InfiniteTalk adapter | Planned | No upstream code or weights integrated |
+| InfiniteTalk adapter | Programmed; GPU untested | CPU tests simulate the upstream CLI; `tests/test_audio_conversion.py` uses a real locally encoded AAC M4A fixture; the opt-in GPU test requires explicit operator-provided inputs |
 | Arabic/emirati evaluation | Planned | No recordings or metrics |
 | LoRA/fine-tuning | Planned | No verified training path, dataset, run, or budget |
 | Production service / billing | Planned | No production isolation, durable queue, billing, or operational audit |

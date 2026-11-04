@@ -1,0 +1,7 @@
+# Versions documented by InfiniteTalk's pinned upstream README.
+# This file prevents the broad requirements.txt from silently upgrading the
+# CUDA/PyTorch ABI after the matching wheels have been installed.
+torch==2.4.1
+torchvision==0.19.1
+torchaudio==2.4.1
+xformers==0.0.28

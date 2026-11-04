@@ -15,6 +15,8 @@ class Settings:
     max_audio_bytes: int = 100 * 1024 * 1024
     max_scene_chars: int = 2_000
     max_active_jobs: int = 2
+    max_concurrent_generations: int = 1
+    engine: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -38,7 +40,15 @@ class Settings:
                 )
         if len(set(tokens.values())) != len(tokens):
             raise ValueError("Each user must have a unique API token")
+        concurrency = int(os.environ.get("STUDIO_MAX_CONCURRENT_GENERATIONS", "1"))
+        engine = os.environ.get("STUDIO_ENGINE") or None
+        if concurrency < 1:
+            raise ValueError("STUDIO_MAX_CONCURRENT_GENERATIONS must be at least 1")
+        if engine not in (None, "infinitetalk"):
+            raise ValueError("STUDIO_ENGINE must be unset or 'infinitetalk'")
         return cls(
             data_dir=Path(os.environ.get("STUDIO_DATA_DIR", "./data")).resolve(),
             api_tokens=tokens,
+            max_concurrent_generations=concurrency,
+            engine=engine,
         )

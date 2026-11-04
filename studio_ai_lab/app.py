@@ -26,7 +26,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from studio_ai_lab.config import Settings
-from studio_ai_lab.engine import EngineUnavailable, UnconfiguredEngine, VideoEngine
+from studio_ai_lab.engine import (
+    EngineFailure,
+    EngineUnavailable,
+    UnconfiguredEngine,
+    VideoEngine,
+)
 from studio_ai_lab.media import make_private_directory, save_upload, user_directory
 from studio_ai_lab.store import JobStore
 
@@ -82,7 +87,16 @@ def create_app(
     settings = settings or Settings.from_env()
     make_private_directory(settings.data_dir)
     store = JobStore(settings.data_dir / "jobs.sqlite3")
+    if engine is None and settings.engine == "infinitetalk":
+        from studio_ai_lab.infinitetalk import InfiniteTalkEngine, InfiniteTalkSettings
+
+        engine = InfiniteTalkEngine(
+            InfiniteTalkSettings.from_env(),
+            log_dir=settings.data_dir / "engine_logs",
+        )
     video_engine = engine or UnconfiguredEngine()
+    generation_slots = asyncio.Semaphore(settings.max_concurrent_generations)
+    store.fail_interrupted("Service restarted before the job finished")
     app = FastAPI(title="Dubai Studio AI Lab", version="0.1.0")
     app.state.settings = settings
     app.state.store = store
@@ -137,12 +151,25 @@ def create_app(
         return await call_next(request)
 
     async def process_job(job_id: str, owner_id: str) -> None:
-        job = store.start(job_id, owner_id)
-        if job is None:
-            return
         worker_task = asyncio.current_task()
         if worker_task is not None:
             app.state.worker_tasks[job_id] = worker_task
+        try:
+            # Jobs stay "waiting" (and cancellable) until a GPU slot is free.
+            async with generation_slots:
+                await run_job(job_id, owner_id, worker_task)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            if app.state.worker_tasks.get(job_id) is worker_task:
+                app.state.worker_tasks.pop(job_id, None)
+
+    async def run_job(
+        job_id: str, owner_id: str, worker_task: asyncio.Task | None
+    ) -> None:
+        job = store.start(job_id, owner_id)
+        if job is None:
+            return
         owner_dir = user_directory(settings.data_dir, owner_id)
         input_names = ("image", "audio", "product_image")
         inputs = {
@@ -152,7 +179,9 @@ def create_app(
         output_dir = owner_dir / "outputs" / job_id
         try:
             make_private_directory(output_dir)
-            output = await video_engine.generate(job["config"], inputs, output_dir)
+            output = await video_engine.generate(
+                {**job["config"], "job_id": job_id}, inputs, output_dir
+            )
             resolved_output = output.resolve()
             if (
                 not resolved_output.is_relative_to(output_dir.resolve())
@@ -163,22 +192,37 @@ def create_app(
             relative_output = resolved_output.relative_to(settings.data_dir).as_posix()
             if not store.complete(job_id, owner_id, relative_output):
                 resolved_output.unlink(missing_ok=True)
-        except EngineUnavailable as exc:
+        except (EngineUnavailable, EngineFailure) as exc:
+            shutil.rmtree(output_dir, ignore_errors=True)
             store.fail(job_id, owner_id, str(exc))
         except asyncio.CancelledError:
             shutil.rmtree(output_dir, ignore_errors=True)
+            raise
         except Exception as exc:
             logger.exception("Video generation failed for job %s", job_id)
+            shutil.rmtree(output_dir, ignore_errors=True)
             store.fail(job_id, owner_id, f"Video generation failed: {exc}")
-        finally:
-            if app.state.worker_tasks.get(job_id) is worker_task:
-                app.state.worker_tasks.pop(job_id, None)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
+        configured = not isinstance(video_engine, UnconfiguredEngine)
+        readiness = getattr(video_engine, "readiness", None)
         return {
             "status": "ok",
-            "video_engine_configured": not isinstance(video_engine, UnconfiguredEngine),
+            "video_engine_configured": configured,
+            "video_engine": getattr(video_engine, "name", None),
+            "video_engine_ready": readiness()["ready"] if readiness else False,
+            "capabilities": getattr(video_engine, "capabilities", {}),
+        }
+
+    @app.get("/v1/system/engine")
+    async def engine_status(user_id: str = Depends(authenticated_user)) -> dict[str, Any]:
+        del user_id
+        readiness = getattr(video_engine, "readiness", None)
+        return {
+            "engine": getattr(video_engine, "name", None),
+            "capabilities": getattr(video_engine, "capabilities", {}),
+            **(readiness() if readiness else {"ready": False, "missing": ["engine"]}),
         }
 
     @app.get("/v1/system/resources")
@@ -206,6 +250,13 @@ def create_app(
             raise HTTPException(status_code=422, detail="Scene description is required")
         if len(scene) > settings.max_scene_chars:
             raise HTTPException(status_code=422, detail="Scene description is too long")
+        capabilities = getattr(video_engine, "capabilities", {})
+        if product_image is not None and product_image.filename:
+            if capabilities.get("product_image") is False:
+                raise HTTPException(
+                    status_code=422,
+                    detail="The configured engine does not use a product image",
+                )
         job_id = uuid4().hex
         owner_dir = user_directory(settings.data_dir, user_id)
         upload_dir = owner_dir / "uploads"
@@ -230,7 +281,8 @@ def create_app(
                 "model": "infinitetalk",
                 "scene": scene,
                 "seed": seed,
-                "engine_version": None,
+                "engine": getattr(video_engine, "name", None),
+                "engine_version": getattr(video_engine, "version", None),
             }
             relative_files = [
                 path.relative_to(settings.data_dir).as_posix() for path in saved_files

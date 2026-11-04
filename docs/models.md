@@ -11,7 +11,7 @@ Primary sources checked on 2026-10-25:
 - [Official checkpoint page](https://huggingface.co/MeiGen-AI/InfiniteTalk); upstream README lists Wan2.1-I2V-14B-480P and TencentGameMate/chinese-wav2vec2-base as additional model components.
 - [Technical report](https://arxiv.org/abs/2508.14033). The authors describe sparse-frame audio-driven video dubbing and image+audio-to-video. Those claims have not been reproduced in this project.
 
-Upstream instructions show Python 3.10, PyTorch 2.4.1/torchvision 0.19.1/torchaudio 2.4.1 with CUDA 12.1, plus FlashAttention and FFmpeg. Its README does not provide a verified minimum VRAM, total checkpoint size/checksum, Arabic benchmark, or independent quality result. The repository notes long-clip color-shift/identity trade-offs. There is no GPU or model checkpoint in this workspace.
+Upstream instructions show Python 3.10, PyTorch 2.4.1/torchvision 0.19.1/torchaudio 2.4.1 with CUDA 12.1, plus FlashAttention and FFmpeg. Its README does not provide a verified minimum VRAM, total checkpoint size/checksum, Arabic benchmark, or independent quality result. The repository notes long-clip color-shift/identity trade-offs. There is no GPU or model checkpoint in this workspace. The adapter is described in [infinitetalk.md](infinitetalk.md).
 
 ## Other candidates
 
