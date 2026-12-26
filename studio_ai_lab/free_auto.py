@@ -46,7 +46,7 @@ def normalize(text: str) -> str:
 
 def parse_ocr(tsv: str) -> list[dict]:
     lines: dict[tuple, list] = {}
-    for row in csv.DictReader(io.StringIO(tsv), delimiter='\t'):
+    for row in csv.DictReader(io.StringIO(tsv), delimiter='\t', quoting=csv.QUOTE_NONE):
         if row.get('level') != '5' or not row.get('text','').strip():
             continue
         try:
