@@ -1,8 +1,48 @@
 [
   {
+    "id": "free-auto",
+    "name": "Noor Free Auto (offline preview)",
+    "tasks": [
+      "image OCR",
+      "template advertising script",
+      "local reference-conditioned speech",
+      "image motion and MP4 rendering"
+    ],
+    "source_url": "https://github.com/vricosti/chatterbox.cpp",
+    "weights_url": "https://huggingface.co/vricosti/chatterbox-multilingual-gguf",
+    "upstream_commit": "23b94672fbae6f2b54d88a86e4fe09f9cb34db7a",
+    "weights_revision": "39f292db4f3c6295e0cdd41afe14cc227b8baae3",
+    "verified_on": "2026-12-27",
+    "code_license": {
+      "spdx": "MIT",
+      "status": "upstream Chatterbox and local GGUF port; retain required notices"
+    },
+    "weights_license": {
+      "spdx": "MIT",
+      "status": "quantized model card declares MIT; preserve source notices"
+    },
+    "languages": "Arabic supported; Emirati pronunciation not validated",
+    "commercial_use": "Model license permits commercial use subject to notices; speaker/reference and visual media rights required. Review pronunciation and claims before publishing.",
+    "requirements": {
+      "gpu_required": false,
+      "storage_bytes": 1133365280,
+      "additional_dependencies": "FFmpeg, Tesseract ara+eng, faster-whisper local ASR and consented local reference",
+      "checksums": {
+        "chatterbox-t3-mtl-q4_0.gguf": "d886fba27183c3000becb096b1a16526fafb67fe7abd541d7901040931524d16",
+        "chatterbox-s3gen-mtl-q4_0.gguf": "b46b18adb0dc69be107c7e5a8c2a4b331e7e28193babd4167c803032a211de58"
+      }
+    },
+    "limitations": "Motion graphics, not newly generated visual scenes. Initial CPU test rendered H.264/AAC 1080x1920 but speech failed automated pronunciation screening. Opt-in preview only; never substitutes a paid engine.",
+    "integration_status": "offline adapter and screening implemented; hosting not deployed",
+    "downloaded": false
+  },
+  {
     "id": "infinitetalk",
     "name": "InfiniteTalk",
-    "tasks": ["audio-driven image-to-video", "audio-driven video-to-video"],
+    "tasks": [
+      "audio-driven image-to-video",
+      "audio-driven video-to-video"
+    ],
     "source_url": "https://github.com/MeiGen-AI/InfiniteTalk",
     "weights_url": "https://huggingface.co/MeiGen-AI/InfiniteTalk",
     "upstream_commit": "50aa0a94184315407a991ae804d9b58d6d311ba8",
@@ -33,13 +73,17 @@
     "languages": "Arabic and Emirati Arabic support are unverified; the upstream example uses a Chinese Wav2Vec2 encoder.",
     "published_evidence": "Upstream describes audio-driven motion/lip synchronization and image/audio generation; claims are author-reported and have not been reproduced here.",
     "limitations": "Upstream notes color shift beyond about one minute for image-to-video and tradeoffs for long video-to-video control; no local quality test has been run.",
-    "integration_status": "planned",
+    "integration_status": "local CLI adapter implemented; GPU inference and Arabic quality unverified; disabled until explicitly configured",
     "downloaded": false
   },
   {
     "id": "wan2.1",
     "name": "Wan2.1",
-    "tasks": ["text-to-video", "image-to-video", "video editing"],
+    "tasks": [
+      "text-to-video",
+      "image-to-video",
+      "video editing"
+    ],
     "source_url": "https://github.com/Wan-Video/Wan2.1",
     "weights_url": "https://huggingface.co/Wan-AI/",
     "upstream_commit": null,
@@ -70,7 +114,9 @@
   {
     "id": "hunyuanvideo",
     "name": "HunyuanVideo",
-    "tasks": ["text-to-video"],
+    "tasks": [
+      "text-to-video"
+    ],
     "source_url": "https://github.com/Tencent-Hunyuan/HunyuanVideo",
     "weights_url": "https://huggingface.co/tencent/HunyuanVideo",
     "upstream_commit": null,
@@ -100,7 +146,10 @@
   {
     "id": "longcat-video",
     "name": "LongCat-Video / audio-driven avatar variants",
-    "tasks": ["video generation", "audio-driven avatar generation"],
+    "tasks": [
+      "video generation",
+      "audio-driven avatar generation"
+    ],
     "source_url": "https://github.com/meituan-longcat/LongCat-Video",
     "weights_url": "https://huggingface.co/meituan-longcat",
     "upstream_commit": null,
@@ -130,7 +179,9 @@
   {
     "id": "stable-video-infinity",
     "name": "Stable Video Infinity",
-    "tasks": ["long video generation"],
+    "tasks": [
+      "long video generation"
+    ],
     "source_url": "https://github.com/vita-epfl/Stable-Video-Infinity",
     "weights_url": null,
     "upstream_commit": null,
@@ -160,7 +211,9 @@
   {
     "id": "skyreels-v2",
     "name": "SkyReels-V2",
-    "tasks": ["video generation"],
+    "tasks": [
+      "video generation"
+    ],
     "source_url": "https://github.com/SkyworkAI/SkyReels-V2",
     "weights_url": null,
     "upstream_commit": null,
