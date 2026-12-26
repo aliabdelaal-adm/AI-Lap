@@ -20,7 +20,7 @@ async function loadPhoto(selected){
  }catch(e){status('تعذرت قراءة الصورة: '+e.message)}
 }
 $('demo').addEventListener('click',async()=>{
- if(busy)return;const c=document.createElement('canvas');c.width=900;c.height=1200;const d=c.getContext('2d');const bg=d.createLinearGradient(0,0,900,1200);bg.addColorStop(0,'#ddd4b4');bg.addColorStop(1,'#877254');d.fillStyle=bg;d.fillRect(0,0,900,1200);d.fillStyle='#908069';d.fillRect(0,930,900,270);d.fillStyle='rgba(30,20,10,.28)';d.beginPath();d.ellipse(475,975,255,52,0,0,Math.PI*2);d.fill();const glass=d.createLinearGradient(230,0,680,0);glass.addColorStop(0,'#76551b');glass.addColorStop(.3,'#f8c565');glass.addColorStop(.7,'#ad7325');glass.addColorStop(1,'#6f461a');d.fillStyle=glass;d.beginPath();d.roundRect(240,380,420,575,65);d.fill();d.fillStyle='#272a24';d.beginPath();d.roundRect(332,265,236,145,22);d.fill();d.fillStyle='#eee4cf';d.fillRect(250,538,400,290);d.fillStyle='#3b402d';d.textAlign='center';d.direction='rtl';d.font='bold 48px Tahoma,Arial';d.fillText('بوكس ضيافة',450,635);d.font='bold 44px Tahoma,Arial';d.fillText('90 درهم',450,702);d.font='26px Tahoma,Arial';d.fillText('منتج تجريبي للاختبار',450,763);await new Promise(resolve=>c.toBlob(async blob=>{if(blob)await loadPhoto(new File([blob],'demo-product.png',{type:'image/png'}));resolve()},'image/png'));
+ if(busy)return;const c=document.createElement('canvas');c.width=900;c.height=1200;const d=c.getContext('2d');const bg=d.createLinearGradient(0,0,900,1200);bg.addColorStop(0,'#ddd4b4');bg.addColorStop(1,'#877254');d.fillStyle=bg;d.fillRect(0,0,900,1200);d.fillStyle='#908069';d.fillRect(0,930,900,270);d.fillStyle='rgba(30,20,10,.28)';d.beginPath();d.ellipse(475,975,255,52,0,0,Math.PI*2);d.fill();const glass=d.createLinearGradient(230,0,680,0);glass.addColorStop(0,'#76551b');glass.addColorStop(.3,'#f8c565');glass.addColorStop(.7,'#ad7325');glass.addColorStop(1,'#6f461a');d.fillStyle=glass;d.beginPath();d.roundRect(240,380,420,575,65);d.fill();d.fillStyle='#272a24';d.beginPath();d.roundRect(332,265,236,145,22);d.fill();d.fillStyle='#eee4cf';d.fillRect(250,538,400,290);d.fillStyle='#3b402d';d.textAlign='center';d.direction='rtl';d.fillStyle='#f3ead7';d.fillRect(0,0,900,225);d.fillStyle='#252b21';d.font='bold 75px Tahoma,Arial';d.fillText('بوكس ضيافة',450,142);d.font='bold 44px Tahoma,Arial';d.fillText('90 درهم',450,702);d.font='28px Tahoma,Arial';d.fillText('منتج تجريبي',450,763);await new Promise(resolve=>c.toBlob(async blob=>{if(blob)await loadPhoto(new File([blob],'demo-product.png',{type:'image/png'}));resolve()},'image/png'));
 });
 function swatch(img){
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,64,64);
@@ -44,24 +44,41 @@ async function readAd(img){
  try{
  const root=new URL('vendor/ocr/',location.href);
  if(!window.Tesseract) await limited(scriptLoad(new URL('tesseract.min.js',root).href),30000,'تعذر تحميل OCR');
- if(!ocrWorker)ocrWorker=await limited(window.Tesseract.createWorker(['ara','eng'],1,{workerPath:new URL('worker.min.js',root).href,corePath:new URL('core/',root).href,langPath:new URL('lang/',root).href,workerBlobURL:false,logger:m=>{if(m.status==='recognizing text')status('نور تقرأ كلمات الإعلان... '+Math.round(100*m.progress)+'%')} }),120000,'تعذر تشغيل OCR');
- await ocrWorker.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+ if(!ocrWorker)ocrWorker=await limited(window.Tesseract.createWorker('ara',1,{workerPath:new URL('worker.min.js',root).href,corePath:new URL('core/',root).href,workerBlobURL:false,errorHandler:e=>console.warn("OCR worker",e),logger:m=>{if(m.status==='recognizing text')status('نور تقرأ كلمات الإعلان... '+Math.round(100*m.progress)+'%')} }),120000,'تعذر تشغيل OCR');
+ await ocrWorker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
  const c=document.createElement('canvas'),scale=Math.min(2.5,1800/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
- const result=await limited(ocrWorker.recognize(c,undefined,{text:true,blocks:true}),120000,'تعذر إنهاء قراءة الصورة');const data=result.data;
- let lines=[];for(const block of (data.blocks||[]))for(const par of (block.paragraphs||[]))for(const line of (par.lines||[]))lines.push({text:line.text?.trim()||'',confidence:Number(line.confidence)||0,words:(line.words||[]).map(w=>({text:w.text,confidence:w.confidence}))});
- if(!lines.length&&data.text)lines=data.text.split('\n').map(text=>({text:text.trim(),confidence:Number(data.confidence)||0,words:[]}));
- return {text:data.text||'',confidence:Number(data.confidence)||0,lines:lines.filter(l=>l.text)};
+ const found=[];
+ const scan=async(canvas)=>{
+  const {data}=await limited(ocrWorker.recognize(canvas,undefined,{text:true,blocks:true}),120000,'تعذر إنهاء قراءة الصورة');
+  let rows=[];for(const block of (data.blocks||[]))for(const par of (block.paragraphs||[]))for(const line of (par.lines||[]))rows.push({text:line.text?.trim()||'',confidence:Number(line.confidence)||0,words:(line.words||[]).map(w=>({text:w.text,confidence:w.confidence}))});
+  if(!rows.length&&data.text)rows=data.text.split('\n').map(text=>({text:text.trim(),confidence:Number(data.confidence)||0,words:[]}));
+  found.push(...rows.filter(l=>l.text));
+ };
+ await scan(c);
+ const recognized=norm(found.filter(l=>l.confidence>=58).map(l=>l.text).join(' '));
+ // Overlapping tiles make headlines and price badges easier to detect in dense ads.
+ if(!products.some(([rx])=>rx.test(recognized))||!/درهم|aed/i.test(recognized)){
+  for(const [from,to] of [[0,.57],[.43,1]]){
+   const y=Math.floor(c.height*from),height=Math.ceil(c.height*to)-y;
+   const tile=document.createElement('canvas');tile.width=c.width;tile.height=height;tile.getContext('2d').drawImage(c,0,y,c.width,height,0,0,c.width,height);
+   try{await scan(tile)}catch(e){console.warn('Additional OCR pass unavailable',e);break}
+  }
+ }
+ const merged=new Map();for(const row of found){const key=norm(row.text).replace(/\s/g,'');if(!merged.has(key)||merged.get(key).confidence<row.confidence)merged.set(key,row)}
+ const rows=[...merged.values()],confidence=rows.length?rows.reduce((sum,r)=>sum+r.confidence,0)/rows.length:0;
+ return {text:rows.map(r=>r.text).join('\n'),confidence,lines:rows};
  }catch(e){console.warn('OCR unavailable',e);if(ocrWorker){try{await ocrWorker.terminate()}catch{}ocrWorker=null}return {text:'',confidence:0,lines:[],error:true};}
 }
 const products=[
  [/مالح\s*(?:فيليه|فليه|فيلي)/,'مالح فيليه','مَالِح فِيلِيه','food'],
  [/مالح\s*(?:ال)?قباب/,'مالح القباب','مَالِح القَبَاب','food'],
  [/مالح\s*(?:ال)?كنعد/,'مالح الكنعد','مَالِح الكَنْعَد','food'],
- [/بوكس\s*(?:ضيافه|هديه|فاخر|مالح)/,'بوكس ضيافة','بُوكْس ضِيَافَة','gift'],
+ [/بوكس\s*ضيافه/,'بوكس ضيافة','بُوكْس ضِيَافَة','gift'],
+ [/بوكس\s*هديه/,'بوكس هدية','بُوكْس هَدِيَّة','gift'],
  [/بوكس|بكج|صندوق\s*هديه/,'بوكس','بُوكْس','gift'],
- [/سحناه|سحناه|سحنه/,'السحناه','السِّحْنَاه','food'],
+ [/سحناه|سحنه/,'السحناه','السِّحْنَاه','food'],
  [/حبول/,'الحبول','الحُبُول','food'],
- [/نغر|نقر/,'النغر','النَّغَر','food'],
+ [/نغر/,'النغر','النَّغَر','food'],
  [/هامور/,'الهامور','الهَامُور','food'],
  [/مالح/,'المالح','المَالِح','food'],
  [/عسل\s*سدر|سدر\s*جبلي/,'عسل سدر','عَسَل سِدْر','food'],
@@ -84,28 +101,29 @@ function getPlan(label,ocr){
  const trusted=ocr.lines.filter(l=>l.confidence>=58);
  const text=norm(trusted.map(l=>l.text).join('\n'));const brand=/فاخر\s*من\s*الاخر|maleh\s*\.\s*vip/i.test(text);
  const hits=products.filter(([rx])=>rx.test(text));const product=hits[0]||null;
- const prices=[];for(const l of trusted){const t=norm(l.text);const m=t.match(/(?:^|[^0-9])([1-9][0-9]{0,3})\s*(?:درهم(?:ا|ات)?|د\s*\.\s*[اإ]|aed)(?![0-9])/i)||t.match(/(?:درهم|aed)\s*([1-9][0-9]{0,3})(?![0-9])/i);if(m&&!/خصم|%|بدل|سابق|قبل/.test(t))prices.push(Number(m[1]));}
+ const prices=[];for(const l of trusted){const t=norm(l.text);const m=t.match(/(?:^|[^0-9])([1-9][0-9]{0,3})\s*(?:درهم(?:ا|ات)?|د\s*\.\s*[اإ]|aed)(?![0-9])/i)||t.match(/(?:درهم|aed)\s*([1-9][0-9]{0,3})(?![0-9])/i);if(m&&!/خصم|%|بدل|سابق|قبل|\d[.,٫٬]\d/.test(t))prices.push(Number(m[1]));}
  // Common graphic layout: price number and currency are on successive lines, with no competing price.
  if(!prices.length)for(let i=0;i<trusted.length-1;i++){const a=norm(trusted[i].text),b=norm(trusted[i+1].text);if(/^\d{1,4}$/.test(a)&&/^(درهم|aed)$/i.test(b))prices.push(Number(a));}
  const unique=[...new Set(prices)];const price=unique.length===1&&unique[0]>0?unique[0]:null;
  const offer=/عرض|العروض|خصم|وفر|تخفيض/.test(text);
  const food=product?.[3]==='food'||/fish|salmon|trout|pizza|food|bread|cheeseburger/.test(label);
- const gift=product?.[3]==='gift';const style=product?.[3]==='style';const quote=trusted.filter(l=>l.confidence>=82&&/^[\p{Script=Arabic}\s،.!؟]+$/u.test(l.text)&&l.text.trim().split(/\s+/).length>=2&&l.text.length<=67&&!/درهم|خصم|عرض|اطلب|اتصل|الموقع|منتج تجريبي/.test(norm(l.text))).sort((a,b)=>b.confidence-a.confidence)[0]?.text.trim();const specificity=!!product||brand||!!quote;
+ const gift=product?.[3]==='gift';const style=product?.[3]==='style';const quote=trusted.filter(l=>l.confidence>=82&&/^[\p{Script=Arabic}\s،.!؟]+$/u.test(l.text)&&l.text.trim().split(/\s+/).length>=2&&l.text.length<=67&&!/درهم|خصم|عرض|اطلب|اتصل|الموقع|منتج تجريبي/.test(norm(l.text))).sort((a,b)=>b.confidence-a.confidence)[0]?.text.trim();const specificity=!!product||brand||!!quote||price!==null||offer;
  const name=product?.[1]||'';const say=product?.[2]||'';
  const brandScript=brand?' مِنْ فَاخِر مِنَ الآخِر':'';
  let scenes=[];
- if(product){scenes.push(['هَلَّا وَالله! شُوفُوا وِيَّاي... '+say+brandScript+'.',name+(brand?' · فاخر من الآخر':'')]);}
+ if(product){scenes.push(['هَلَّا وَالله! شُوفُوا وِيَّاي هَالشَّي الحِلْو... '+say+brandScript+'.',name+(brand?' · فاخر من الآخر':'')]);}
  else if(brand){scenes.push(['هَلَّا وَالله! شُوفُوا هَالإِعْلَان مِنْ فَاخِر مِنَ الآخِر.','فاخر من الآخر']);}
  else if(quote){scenes.push(['هَلَّا وَالله! شُوفُوا مَعَاي... مَكْتُوب فِي هَالإِعْلَان: '+quote+'.',quote]);}
  else{scenes.push(['هَلَّا وَالله! خَلُّونِي أَرَاوِيكُمْ هَالتَّفَاصِيل الحِلْوَة.','شوفوا التفاصيل']);}
  if(gift)scenes.push(['عِنْدَكُمْ لَمَّة أَوْ مُنَاسَبَة؟ شُوفُوا هَالفِكْرَة، وَاخْتَارُوا اللِّي يُنَاسِبْكُمْ.','فكرة للّمّة والمناسبة']);
+ else if(product&&/مالح/.test(name))scenes.push(['تَدْرُون شُو الحِلْو فِي اللَّمَّة؟ الأَكْلَات اللِّي تِذَكِّرْنَا بِطَعْم البَيْت.','طعم اللمة']);
  else if(food)scenes.push(['لَوْ خَاطِرْكُمْ فِي شَيْ يِحَلِّي اللَّمَّة، شُوفُوا التَّفَاصِيل وَاخْتَارُوا عَلَى ذَوْقْكُمْ.','لَمّة على ذوقكم']);
  else if(style)scenes.push(['أَجْمَل شَيْ، إِنَّكُمْ تِخْتَارُون اللِّي يُشْبِه ذَوْقْكُمْ.','أناقة على ذوقكم']);
  else scenes.push(['وَاللِّي يِعْيِبْنِي، إِنَّكُمْ تِقْدَرُون تِشُوفُون التَّفَاصِيل وَتِخْتَارُون بْرَاحَتْكُمْ.','اختياركم على ذوقكم']);
- if(price!==null&&speakNumber(price))scenes.push(['وَالسِّعْر؟ '+speakNumber(price)+' دِرْهَم، '+(offer?'حَسَب هَالْعَرْض.':'حَسَب الإِعْلَان.'),'السعر المكتوب: '+price+' درهم']);
+ if(price!==null&&speakNumber(price))scenes.push(['وَتَدْرُون بِكَم؟ ... '+speakNumber(price)+' دِرْهَم.','السعر المكتوب: '+price+' درهم']);
  else if(offer)scenes.push(['وَلَا تِنْسُون، شُوفُوا تَفَاصِيل العَرْض المَكْتُوب فِي الصُّورَة.','شوفوا تفاصيل العرض']);
  else scenes.push(['خُذُوا نَظْرَة عَلَى التَّفَاصِيل، وَقُولُوا لِي شُو رَايْكُمْ.','شو رايكم؟']);
- scenes.push([brand?'إِذَا نَاسَبْ ذَوْقْكُمْ، تَعَرَّفُوا عَلَى المَزِيد عِنْد فَاخِر مِنَ الآخِر.':'إِذَا عَيَبْكُمْ، تَعَرَّفُوا عَلَيْه أَكْثَر الحِين.','اكتشفوا المزيد']);
+ scenes.push([brand?'إِذَا عَيَبْكُمْ، دِشُّوا وَشُوفُوا التَّفَاصِيل عِنْد فَاخِر مِنَ الآخِر.':'إِذَا عَيَبْكُمْ، دِشُّوا وَشُوفُوا بَاقِي التَّفَاصِيل.','اكتشفوا المزيد']);
  return {type:specificity?'إعلان من محتوى الصورة':'إعلان عام — لم يظهر اسم موثوق',scenes,brand,name,price,offer,confidence:ocr.confidence};
 }
 let emiratiEngine;
@@ -118,7 +136,7 @@ async function loadEmirati(){
  if(!window.createPiperPhonemize)await limited(scriptLoad(piperCDN+'piper_phonemize.js'),45000,'تعذر تحميل معالج الحروف');
  let outputs=[];
  const phonemizer=await limited(window.createPiperPhonemize({print:line=>{try{outputs.push(JSON.parse(line))}catch{}},printErr:line=>console.debug('phonemizer',line),locateFile:f=>piperCDN+f}),90000,'تعذر تهيئة معالج النطق الإماراتي');
- const [cfg,weights]=await Promise.all([fetch(new URL('emirati/voice.json',base)).then(r=>{if(!r.ok)throw Error('إعدادات الصوت غير متاحة');return r.json()}),fetch(new URL('emirati/voice.onnx',base),{signal:AbortSignal.timeout(150000)}).then(r=>{if(!r.ok)throw Error('أوزان الصوت غير متاحة');return r.arrayBuffer()})]);
+ const [cfg,weights]=await Promise.all([fetch(new URL('emirati/voice-config.txt',base)).then(r=>{if(!r.ok)throw Error('إعدادات الصوت غير متاحة');return r.json()}),fetch(new URL('emirati/voice.onnx',base),{signal:AbortSignal.timeout(150000)}).then(r=>{if(!r.ok)throw Error('أوزان الصوت غير متاحة');return r.arrayBuffer()})]);
  const session=await limited(ort.InferenceSession.create(weights,{executionProviders:['wasm']}),120000,'تعذر تشغيل نموذج صوت نور الإماراتي');
  emiratiEngine={rate:cfg.audio.sample_rate,async generate(text,index){
    outputs=[];const code=phonemizer.callMain(['--espeak_data','/espeak-ng-data','--language',cfg.espeak.voice,'--input',JSON.stringify([{text}])]);
