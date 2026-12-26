@@ -5,6 +5,11 @@ class CinematicTests(unittest.TestCase):
     def test_boxes_filtered(self):
         tsv="level\tleft\ttop\twidth\theight\tconf\ttext\n5\t0\t1\t10\t20\t92\tفاخر\n5\t1\t1\t5\t5\t10\tbad\n"
         self.assertEqual(ocr_boxes(tsv),[(0,1,10,20)])
+    def test_unescaped_quote_in_tesseract_does_not_swallow_rows(self):
+        from studio_ai_lab.free_auto import parse_ocr
+        tsv='level\tpage_num\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t0\t1\t10\t20\t92\t"\n5\t1\t1\t1\t2\t1\t1\t5\t5\t95\tمالح\n'
+        self.assertEqual(parse_ocr(tsv)[1]["text"],"مالح")
+        self.assertEqual(ocr_boxes(tsv),[(0,1,10,20),(1,1,5,5)])
     def test_cinematic_default_disabled_no_paid_fallback(self):
         import tempfile
         from pathlib import Path
