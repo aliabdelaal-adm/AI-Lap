@@ -5,55 +5,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dubai Studio AI Lab</title>
   <style>
-    :root { color-scheme: light; font-family: system-ui, sans-serif; }
-    body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; background: #f6f7fb; color: #172033; }
-    main { background: white; border: 1px solid #dfe3ec; border-radius: 14px; padding: 1.5rem; }
-    label { display: block; margin: 1rem 0 .35rem; font-weight: 650; }
-    input, textarea, button { box-sizing: border-box; width: 100%; padding: .7rem; font: inherit; }
-    button { margin-top: 1rem; cursor: pointer; border: 0; border-radius: 8px; background: #174ea6; color: white; }
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; --accent: #69e3ca; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0e1726; color: #eff5ff; padding: clamp(1rem, 5vw, 3rem); }
+    main { max-width: 930px; margin: auto; background: #172339; border: 1px solid #30415b; border-radius: 22px; padding: clamp(1.2rem, 4vw, 2.5rem); box-shadow: 0 24px 60px #0003; }
+    h1 { margin-block: .4rem; font-size: clamp(1.8rem, 5vw, 2.8rem); letter-spacing: -.03em; }
+    label { display: block; margin: 1.15rem 0 .45rem; font-weight: 650; }
+    input, textarea, select, button { width: 100%; padding: .8rem; font: inherit; border: 1px solid #42526c; border-radius: 10px; background: #101c2d; color: #f4f7ff; }
+    input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    button { margin-top: 1rem; cursor: pointer; background: var(--accent); color: #09241f; font-weight: 750; border: none; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-    .row button { width: auto; padding-inline: 1rem; }
-    #status { min-height: 3rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .note { color: #49566d; font-size: .95rem; }
+    .row button { width: auto; margin: 0; background: #263750; color: white; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+    #status { min-height: 2rem; white-space: pre-wrap; overflow-wrap: anywhere; color: #d5e4ff; }
+    .note { color: #b5c4da; line-height: 1.65; }
+    #engine-note { display: block; margin-top: .7rem; color: var(--accent); }
+    video { display: block; width: 100%; max-height: 580px; background: #080e19; border-radius: 12px; }
+    #download { display: inline-block; margin-top: 1rem; color: var(--accent); font-weight: 650; }
+    [hidden] { display: none !important; }
+    @media(max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
 <main>
   <div class="row">
-    <h1 id="title">إعلان ناطق</h1>
+    <h1 id="title">استديو الإعلانات</h1>
     <button id="language" type="button">English</button>
   </div>
-  <p id="intro" class="note">ارفع صورة شخصية وتسجيلًا صوتيًا، وأضف صورة منتج اختياريًا ووصفًا للمشهد. لم يُوصّل محرك فيديو بعد؛ لن يتم إنشاء فيديو حتى يُضبط محرك حقيقي.</p>
+  <p id="intro" class="note">أنشئ إعلانًا من الصور والصوت على خادمك الحالي بدون خدمات API مدفوعة.</p>
   <form id="job-form">
     <label for="token" id="token-label">رمز API</label>
     <input id="token" type="password" autocomplete="off" required>
-    <label for="image" id="image-label">صورة الشخصية (PNG أو JPEG أو WebP)</label>
+    <div class="grid">
+      <div>
+        <label for="model" id="model-label">محرك الإنتاج</label>
+        <select name="model" id="model">
+          <option value="local-ad" id="cpu-label">إعلان متحرك محلي (CPU)</option>
+          <option value="infinitetalk" id="gpu-label">InfiniteTalk — فيديو ناطق بالذكاء الاصطناعي (GPU)</option>
+        </select>
+      </div>
+      <div id="aspect-field">
+        <label for="aspect" id="aspect-label">مقاس الفيديو</label>
+        <select name="aspect" id="aspect">
+          <option value="portrait" id="portrait-label">عمودي 9:16</option>
+          <option value="landscape" id="landscape-label">أفقي 16:9</option>
+          <option value="square" id="square-label">مربع 1:1</option>
+        </select>
+      </div>
+    </div>
+    <small id="engine-note" role="status">جارٍ فحص المحركات...</small>
+    <label for="image" id="image-label">الصورة الرئيسية (PNG أو JPEG أو WebP)</label>
     <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" required>
+    <div id="product-field">
     <label for="product" id="product-label">صورة المنتج (اختيارية)</label>
     <input id="product" name="product_image" type="file" accept="image/png,image/jpeg,image/webp">
-    <label for="audio" id="audio-label">التسجيل الصوتي (WAV أو MP3 أو M4A)</label>
+    </div>
+    <label for="audio" id="audio-label">التسجيل الصوتي (0.5–60 ثانية، WAV أو MP3 أو M4A)</label>
     <input id="audio" name="audio" type="file" accept="audio/wav,audio/mpeg,audio/mp4,.m4a" required>
     <label for="scene" id="scene-label">وصف المشهد</label>
     <textarea id="scene" name="scene" maxlength="2000" rows="4" required></textarea>
     <button type="submit" id="submit">إرسال المهمة</button>
   </form>
   <p id="status" role="status" aria-live="polite"></p>
+  <section id="result" hidden>
+    <video id="preview" controls playsinline preload="metadata"></video>
+    <a id="download" download="advertisement.mp4">تنزيل الفيديو</a>
+  </section>
 </main>
 <script>
   const labels = {
     ar: {
-      title: "إعلان ناطق", intro: "ارفع صورة شخصية وتسجيلًا صوتيًا، وأضف صورة منتج اختياريًا ووصفًا للمشهد. لم يُوصّل محرك فيديو بعد؛ لن يتم إنشاء فيديو حتى يُضبط محرك حقيقي.",
-      token: "رمز API", image: "صورة الشخصية (PNG أو JPEG أو WebP)", product: "صورة المنتج (اختيارية)",
-      audio: "التسجيل الصوتي (WAV أو MP3 أو M4A)", scene: "وصف المشهد", submit: "إرسال المهمة", toggle: "English"
+      title: "استديو الإعلانات", intro: "أنشئ إعلانًا من الصور والصوت على خادمك الحالي بدون خدمات API مدفوعة.",
+      token: "رمز API", image: "الصورة الرئيسية (PNG أو JPEG أو WebP)", product: "صورة المنتج (اختيارية)",
+      audio: "التسجيل الصوتي (0.5–60 ثانية، WAV أو MP3 أو M4A)", scene: "وصف المشهد", submit: "إرسال المهمة", toggle: "English", model: "محرك الإنتاج", cpu: "إعلان متحرك محلي (CPU)", gpu: "InfiniteTalk — فيديو ناطق بالذكاء الاصطناعي (GPU)", aspect: "مقاس الفيديو", portrait: "عمودي 9:16", landscape: "أفقي 16:9", square: "مربع 1:1",
+      cpuNote: "حركة كاميرا وصوت من ملفاتك؛ لا يولّد مشاهد جديدة ولا يحرك الشفاه. وصف المشهد للحفظ فقط.", gpuNote: "توليد صورة ناطقة باستخدام GPU محلي؛ لم يتم التحقق من جودة العربية بعد.", unavailable: "المحرك غير مُهيأ على الخادم.", ready: "المحرك مُهيأ.", checking: "جارٍ فحص المحركات...", download: "تنزيل الفيديو"
     },
     en: {
-      title: "Talking advertisement", intro: "Upload a portrait and recorded audio, and add a product image if needed. A scene description is required. No video engine is connected yet.",
-      token: "API token", image: "Portrait (PNG, JPEG, or WebP)", product: "Product image (optional)",
-      audio: "Recorded audio (WAV, MP3, or M4A)", scene: "Scene description", submit: "Submit job", toggle: "العربية"
+      title: "Advertising studio", intro: "Create a video from images and recorded audio on your own server, with no paid inference API.",
+      token: "API token", image: "Main image (PNG, JPEG, or WebP)", product: "Product image (optional)",
+      audio: "Recorded audio (0.5–60s, WAV, MP3, or M4A)", scene: "Scene description", submit: "Submit job", toggle: "العربية", model: "Production engine", cpu: "Local animated advertisement (CPU)", gpu: "InfiniteTalk — generative talking video (GPU)", aspect: "Aspect ratio", portrait: "Portrait 9:16", landscape: "Landscape 16:9", square: "Square 1:1",
+      cpuNote: "Camera motion and audio from your uploads; no new AI scenes or lip sync. Scene description is saved as metadata only.", gpuNote: "Generative talking portrait on a local GPU. Arabic quality has not yet been verified.", unavailable: "Engine is not configured on the server.", ready: "Engine is configured.", checking: "Checking engines...", download: "Download video"
     }
   };
   let language = "ar";
   let activeJobId = null;
+  let objectUrl = null;
+  let engines = null;
+  const model = document.querySelector("#model");
+  const submit = document.querySelector("#submit");
+  function updateEngine() {
+    const text = labels[language];
+    const gpu = model.value === "infinitetalk";
+    const configured = engines?.find(engine => engine.id === model.value)?.configured;
+    document.querySelector("#engine-note").textContent = (gpu ? text.gpuNote : text.cpuNote) + " — " + (engines ? (configured ? text.ready : text.unavailable) : text.checking);
+    document.querySelector("#product-field").hidden = gpu;
+    document.querySelector("#product").disabled = gpu;
+    document.querySelector("#aspect-field").hidden = gpu;
+    document.querySelector("#aspect").disabled = gpu;
+    submit.disabled = !configured || Boolean(activeJobId);
+  }
+  model.addEventListener("change", updateEngine);
+  fetch("/health", {cache: "no-store"}).then(response => response.json()).then(health => {
+    engines = health.engines || [];
+    updateEngine();
+  }).catch(() => { engines = []; updateEngine(); });
+  updateEngine();
   const status = document.querySelector("#status");
   function setLanguage(next) {
     language = next;
@@ -63,13 +120,21 @@
     for (const [id, value] of Object.entries({
       title: text.title, intro: text.intro, "token-label": text.token,
       "image-label": text.image, "product-label": text.product,
-      "audio-label": text.audio, "scene-label": text.scene, submit: text.submit
+      "audio-label": text.audio, "scene-label": text.scene, submit: text.submit,
+      "model-label": text.model, "cpu-label": text.cpu, "gpu-label": text.gpu,
+      "aspect-label": text.aspect, "portrait-label": text.portrait,
+      "landscape-label": text.landscape, "square-label": text.square, download: text.download
     })) document.getElementById(id).textContent = value;
     document.querySelector("#language").textContent = text.toggle;
+    updateEngine();
   }
   document.querySelector("#language").addEventListener("click", () => setLanguage(language === "ar" ? "en" : "ar"));
   document.querySelector("#job-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    document.querySelector("#result").hidden = true;
     const token = document.querySelector("#token").value;
     const data = new FormData(event.currentTarget);
     data.delete("image");
@@ -78,7 +143,7 @@
     data.append("image", document.querySelector("#image").files[0]);
     data.append("audio", document.querySelector("#audio").files[0]);
     const product = document.querySelector("#product").files[0];
-    if (product) data.append("product_image", product);
+    if (product && model.value === "local-ad") data.append("product_image", product);
     try {
       const headers = new Headers();
       headers.set("Authorization", "Bearer".concat(" ", token));
@@ -96,13 +161,11 @@
         if (result.status === "succeeded" && result.output_url) {
           const output = await fetch(result.output_url, { headers });
           if (!output.ok) throw new Error(language === "ar" ? "تعذر تنزيل الفيديو" : "Could not download the video");
-          const link = document.createElement("a");
-          const objectUrl = URL.createObjectURL(await output.blob());
-          link.href = objectUrl;
-          link.textContent = language === "ar" ? "تنزيل الفيديو" : "Download video";
-          link.setAttribute("download", "");
-          status.append(document.createElement("br"), link);
-          link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 1000), { once: true });
+          objectUrl = URL.createObjectURL(await output.blob());
+          document.querySelector("#download").href = objectUrl;
+          document.querySelector("#download").textContent = labels[language].download;
+          document.querySelector("#preview").src = objectUrl;
+          document.querySelector("#result").hidden = false;
           activeJobId = null;
         }
         if (["failed", "cancelled"].includes(result.status)) activeJobId = null;
@@ -110,6 +173,8 @@
     } catch (error) {
       status.textContent = String(error);
       activeJobId = null;
+    } finally {
+      updateEngine();
     }
   });
 </script>
