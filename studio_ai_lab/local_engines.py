@@ -221,6 +221,9 @@ class FreeAutoEngine:
     Opt-in: a consented reference and pinned local model files must be provisioned
     separately. Never downloads models, invokes a paid service, or publishes media.
     """
+    module = "studio_ai_lab.free_auto"
+    timeout = 1800
+
     def __init__(self, media_engine: LocalVideoEngine) -> None:
         self.media_engine = media_engine
         self.enabled = os.environ.get("STUDIO_FREE_AUTO_ENABLED") == "1"
@@ -259,14 +262,14 @@ class FreeAutoEngine:
             env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
             env.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                        HF_DATASETS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
-            args = [self.python, "-m", "studio_ai_lab.free_auto",
+            args = [self.python, "-m", self.module,
                     "--image", str(inputs["image"].resolve()),
                     "--output-dir", str(output_dir.resolve()),
                     "--seed", str(config.get("seed") if config.get("seed") is not None else 42)]
             for option, value in self.assets.items():
                 args += ["--" + option, str(Path(value).resolve())]
             try:
-                await run_local(args, timeout=1800, cwd=root, env=env)
+                await run_local(args, timeout=self.timeout, cwd=root, env=env)
                 output = output_dir / "preview.mp4"
                 report = json.loads((output_dir / "report.json").read_text(encoding="utf-8"))
                 if not report.get("speech_quality", {}).get("automatic_gate_passed"):
@@ -280,14 +283,41 @@ class FreeAutoEngine:
 
 
 
+class CinematicAutoEngine(FreeAutoEngine):
+    """A3S Arabic-UAE and depth-aware 2.5D cinematography, CPU only."""
+    module = "studio_ai_lab.cinematic_auto"
+    timeout = 2400
+
+    def __init__(self, media_engine: LocalVideoEngine) -> None:
+        self.media_engine = media_engine
+        self.enabled = os.environ.get("STUDIO_CINEMATIC_ENABLED") == "1"
+        self.python = os.environ.get("STUDIO_CINEMATIC_PYTHON",sys.executable)
+        self.assets = {option: os.environ.get("STUDIO_CINEMATIC_" + key)
+                       for option,key in {"a3s":"A3S","depth":"DEPTH","tessdata":"TESSDATA","asr":"ASR"}.items()}
+
+    @property
+    def available(self) -> bool:
+        if not self.enabled or not self.media_engine.available or not shutil.which("tesseract") or not all(self.assets.values()):
+            return False
+        paths={key:Path(value) for key,value in self.assets.items()}
+        return (paths["depth"].is_file() and (paths["a3s"]/"model.safetensors").is_file()
+                and (paths["a3s"]/"speech_tokenizer/model.safetensors").is_file()
+                and paths["asr"].is_dir()
+                and all((paths["tessdata"]/(language+".traineddata")).is_file() for language in ("ara","eng"))
+                and Path(self.python).is_file())
+
+
 class LocalEngineRouter:
     def __init__(self) -> None:
         self.cpu = LocalVideoEngine()
         self.gpu = InfiniteTalkLocalEngine(self.cpu)
         self.auto = FreeAutoEngine(self.cpu)
+        self.cinematic = CinematicAutoEngine(self.cpu)
 
     def capabilities(self) -> list[dict[str, Any]]:
         return [
+            {"id": "cinematic-auto", "configured": self.cinematic.available, "kind": "offline-depth-aware-2.5D-preview",
+             "paid_api": False, "gpu_required": False, "human_voice_review_required": True},
             {"id": "free-auto", "configured": self.auto.available, "kind": "offline-image-to-ad-preview",
              "paid_api": False, "gpu_required": False, "human_voice_review_required": True},
             {"id": "local-ad", "configured": self.cpu.available, "kind": "motion-graphics",
@@ -298,6 +328,8 @@ class LocalEngineRouter:
 
     async def generate(self, config: dict[str, Any], inputs: dict[str, Path],
                        output_dir: Path) -> Path:
+        if config["model"] == "cinematic-auto":
+            return await self.cinematic.generate(config, inputs, output_dir)
         if config["model"] == "free-auto":
             return await self.auto.generate(config, inputs, output_dir)
         if config["model"] == "local-ad":
