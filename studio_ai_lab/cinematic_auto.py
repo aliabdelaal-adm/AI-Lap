@@ -16,7 +16,7 @@ from studio_ai_lab.free_auto import (
 
 def ocr_boxes(tsv: str):
     out=[]
-    for row in csv.DictReader(io.StringIO(tsv),delimiter="\t"):
+    for row in csv.DictReader(io.StringIO(tsv),delimiter="\t",quoting=csv.QUOTE_NONE):
         try:
             if row["level"] == "5" and float(row["conf"]) >= 45 and row["text"].strip():
                 out.append(tuple(int(row[k]) for k in ("left","top","width","height")))
