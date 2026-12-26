@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 from studio_ai_lab.config import Settings
 from studio_ai_lab.engine import EngineUnavailable, UnconfiguredEngine, VideoEngine
+from studio_ai_lab.local_engines import ASPECTS, LocalEngineRouter
 from studio_ai_lab.media import make_private_directory, save_upload, user_directory
 from studio_ai_lab.store import JobStore
 
@@ -43,6 +44,8 @@ def public_job(job: dict[str, Any]) -> dict[str, Any]:
         "created_at": job["created_at"],
         "updated_at": job["updated_at"],
         "progress": None,
+        "review_required": job["config"]["model"] == "free-auto",
+        "quality_report_url": (f"/v1/jobs/{job['id']}/quality" if job["status"] in {"succeeded","failed"} and job["config"]["model"] == "free-auto" else None),
         "error": job["error"],
         "output_url": (
             f"/v1/jobs/{job['id']}/output" if job["status"] == "succeeded" else None
@@ -82,8 +85,8 @@ def create_app(
     settings = settings or Settings.from_env()
     make_private_directory(settings.data_dir)
     store = JobStore(settings.data_dir / "jobs.sqlite3")
-    video_engine = engine or UnconfiguredEngine()
-    app = FastAPI(title="Dubai Studio AI Lab", version="0.1.0")
+    video_engine = engine or LocalEngineRouter()
+    app = FastAPI(title="Dubai Studio AI Lab", version="0.2.0")
     app.state.settings = settings
     app.state.store = store
     app.state.engine = video_engine
@@ -95,7 +98,7 @@ def create_app(
                 status_code=503, detail="API authentication is not configured"
             )
         scheme, separator, supplied = (authorization or "").partition(" ")
-        if not separator or scheme.lower() != "bearer" or not supplied:
+        if not separator or scheme.lower() != "bearer" or not supplied or not supplied.isascii():
             raise HTTPException(
                 status_code=401,
                 detail="Authorization header required",
@@ -167,9 +170,9 @@ def create_app(
             store.fail(job_id, owner_id, str(exc))
         except asyncio.CancelledError:
             shutil.rmtree(output_dir, ignore_errors=True)
-        except Exception as exc:
+        except Exception:
             logger.exception("Video generation failed for job %s", job_id)
-            store.fail(job_id, owner_id, f"Video generation failed: {exc}")
+            store.fail(job_id, owner_id, "Video generation failed; check the server log.")
         finally:
             if app.state.worker_tasks.get(job_id) is worker_task:
                 app.state.worker_tasks.pop(job_id, None)
@@ -178,7 +181,14 @@ def create_app(
     async def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "video_engine_configured": not isinstance(video_engine, UnconfiguredEngine),
+            "video_engine_configured": (
+                any(item["configured"] for item in video_engine.capabilities())
+                if isinstance(video_engine, LocalEngineRouter)
+                else not isinstance(video_engine, UnconfiguredEngine)
+            ),
+            "engines": (
+                video_engine.capabilities() if isinstance(video_engine, LocalEngineRouter) else []
+            ),
         }
 
     @app.get("/v1/system/resources")
@@ -194,16 +204,30 @@ def create_app(
     @app.post("/v1/jobs", status_code=202)
     async def create_job(
         background_tasks: BackgroundTasks,
-        scene: str = Form(...),
+        scene: str = Form(default=""),
         image: UploadFile = File(...),
-        audio: UploadFile = File(...),
+        audio: UploadFile | None = File(default=None),
         product_image: UploadFile | None = File(default=None),
         seed: int | None = Form(default=None),
+        model: str = Form(default="infinitetalk"),
+        aspect: str = Form(default="portrait"),
         user_id: str = Depends(authenticated_user),
     ) -> dict[str, Any]:
+        if model not in {"free-auto", "local-ad", "infinitetalk"}:
+            raise HTTPException(status_code=422, detail="Unsupported local engine")
+        if aspect not in ASPECTS:
+            raise HTTPException(status_code=422, detail="Unsupported aspect ratio")
+        if seed is not None and not 0 <= seed <= 2**32 - 1:
+            raise HTTPException(status_code=422, detail="Invalid seed")
         scene = scene.strip()
-        if not scene:
-            raise HTTPException(status_code=422, detail="Scene description is required")
+        if model == "free-auto":
+            if audio is not None or product_image is not None or scene or aspect != "portrait":
+                raise HTTPException(status_code=422, detail="Free Auto accepts one image only and renders a portrait preview")
+        else:
+            if audio is None or not audio.filename:
+                raise HTTPException(status_code=422, detail="Audio is required for this engine")
+            if not scene:
+                raise HTTPException(status_code=422, detail="Scene description is required")
         if len(scene) > settings.max_scene_chars:
             raise HTTPException(status_code=422, detail="Scene description is too long")
         job_id = uuid4().hex
@@ -214,9 +238,10 @@ def create_app(
             saved_files.append(
                 await save_upload(image, upload_dir, "image", settings.max_image_bytes)
             )
-            saved_files.append(
-                await save_upload(audio, upload_dir, "audio", settings.max_audio_bytes)
-            )
+            if audio is not None:
+                saved_files.append(
+                    await save_upload(audio, upload_dir, "audio", settings.max_audio_bytes)
+                )
             if product_image is not None and product_image.filename:
                 saved_files.append(
                     await save_upload(
@@ -227,7 +252,8 @@ def create_app(
                     )
                 )
             config = {
-                "model": "infinitetalk",
+                "model": model,
+                "aspect": aspect if model in {"local-ad", "free-auto"} else None,
                 "scene": scene,
                 "seed": seed,
                 "engine_version": None,
@@ -284,6 +310,16 @@ def create_app(
         if worker_task is not None:
             worker_task.cancel()
         return {"id": job_id, "status": "cancelled"}
+
+    @app.get("/v1/jobs/{job_id}/quality")
+    async def get_quality(job_id: str, user_id: str = Depends(authenticated_user)) -> dict[str, Any]:
+        job = store.get(job_id, user_id)
+        if job is None or job["status"] not in {"succeeded", "failed"} or job["config"]["model"] != "free-auto":
+            raise HTTPException(status_code=404, detail="Quality report not found")
+        report = user_directory(settings.data_dir, user_id) / "outputs" / job_id / "report.json"
+        if not report.is_file():
+            raise HTTPException(status_code=404, detail="Quality report not found")
+        return json.loads(report.read_text(encoding="utf-8"))
 
     @app.get("/v1/jobs/{job_id}/output")
     async def download_output(
