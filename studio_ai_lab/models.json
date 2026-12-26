@@ -1,5 +1,37 @@
 [
   {
+    "id": "cinematic-auto",
+    "name": "Noor cinematic preview (Arabic-UAE and 2.5D)",
+    "tasks": [
+      "local image OCR",
+      "conservative script",
+      "Arabic-UAE TTS",
+      "depth estimation",
+      "2.5D multi-shot MP4"
+    ],
+    "source_url": "https://huggingface.co/MahmoudIbrahim/A3S",
+    "weights_url": "https://huggingface.co/onnx-community/depth-anything-v2-small",
+    "upstream_commit": "b6eb8229a94feb68887cb0ba926292921216cbd5",
+    "verified_on": "2026-12-27",
+    "code_license": {
+      "spdx": "Apache-2.0",
+      "status": "A3S/Qwen3 TTS and Depth Anything V2 Small model cards"
+    },
+    "weights_license": {
+      "spdx": "Apache-2.0",
+      "status": "pinned A3S and Depth Anything V2 Small model variants; preserve notices"
+    },
+    "languages": "A3S explicitly configures Arabic-UAE, but pronunciation quality not approved",
+    "requirements": {
+      "gpu_required": false,
+      "storage_bytes": 2592970636,
+      "host": "separate CPU/GPU worker with Python and FFmpeg; not shared PHP hosting"
+    },
+    "limitations": "Initial local audio failed automated screening; visual output is preserved original pixels with 2.5D camera, not new generated scenes.",
+    "integration_status": "CPU model inference and Full HD 2.5D rendering executed; quality gate experimental; requires connected worker",
+    "downloaded": false
+  },
+  {
     "id": "free-auto",
     "name": "Noor Free Auto (offline preview)",
     "tasks": [
