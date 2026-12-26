@@ -10,14 +10,17 @@ function progress(stage,percent,message){
 }
 function limited(promise, ms, label){let timeout; return Promise.race([promise,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timeout))}
 function resetOutput(){for(const url of outputURLs)URL.revokeObjectURL(url);outputURLs=[];$('video').pause();$('video').removeAttribute('src');$('video').load();$('video').hidden=true;$('canvas').hidden=true;$('empty').hidden=false;$('actions').hidden=true;$('result').hidden=true;$('meta').textContent='إعلان عمودي مناسب للريلز والفيديوهات القصيرة';}
-$('photo').addEventListener('change',async e=>{
- if(busy)return;file=null;image=null;$('start').disabled=true;
- const selected=e.target.files?.[0];if(!selected)return;
+$('photo').addEventListener('change',e=>loadPhoto(e.target.files?.[0]));
+async function loadPhoto(selected){
+ if(busy||!selected)return;file=null;image=null;$('start').disabled=true;
  if(!/^image\/(jpeg|png|webp|avif)$/.test(selected.type)||selected.size>25*1024*1024){status('اختر صورة JPEG أو PNG أو WebP أو AVIF أقل من 25 ميجابايت.');return;}
  try{const url=URL.createObjectURL(selected);const img=new Image();img.src=url;try{await img.decode()}catch(e){URL.revokeObjectURL(url);throw e}
  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>60e6){URL.revokeObjectURL(url);throw new Error('الصورة كبيرة جدًا أو غير صالحة.')}
  if(photoURL)URL.revokeObjectURL(photoURL);photoURL=url;file=selected;image=img;$('thumb').src=url;$('thumb').hidden=false;$('pick').hidden=true;resetOutput();progress(-1,0,'الصورة جاهزة. اضغط بدء الإنتاج مرة واحدة.');$('start').disabled=false;
  }catch(e){status('تعذرت قراءة الصورة: '+e.message)}
+}
+$('demo').addEventListener('click',async()=>{
+ if(busy)return;const c=document.createElement('canvas');c.width=900;c.height=1200;const d=c.getContext('2d');const bg=d.createLinearGradient(0,0,900,1200);bg.addColorStop(0,'#ddd4b4');bg.addColorStop(1,'#877254');d.fillStyle=bg;d.fillRect(0,0,900,1200);d.fillStyle='#908069';d.fillRect(0,930,900,270);d.fillStyle='rgba(30,20,10,.28)';d.beginPath();d.ellipse(475,975,255,52,0,0,Math.PI*2);d.fill();const glass=d.createLinearGradient(230,0,680,0);glass.addColorStop(0,'#76551b');glass.addColorStop(.3,'#f8c565');glass.addColorStop(.7,'#ad7325');glass.addColorStop(1,'#6f461a');d.fillStyle=glass;d.beginPath();d.roundRect(240,380,420,575,65);d.fill();d.fillStyle='#272a24';d.beginPath();d.roundRect(332,265,236,145,22);d.fill();d.fillStyle='#eee4cf';d.fillRect(250,538,400,290);d.fillStyle='#3b402d';d.textAlign='center';d.direction='rtl';d.font='bold 48px Tahoma,Arial';d.fillText('منتج تجريبي',450,658);d.font='26px Tahoma,Arial';d.fillText('صورة توضيحية للاختبار',450,726);await new Promise(resolve=>c.toBlob(async blob=>{if(blob)await loadPhoto(new File([blob],'demo-product.png',{type:'image/png'}));resolve()},'image/png'));
 });
 function swatch(img){
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,64,64);
@@ -49,7 +52,7 @@ async function narration(plan){
  status('نور تُحمّل نموذج الصوت الأنثوي العربي على جهازك للمرة الأولى…');
  if(!voiceModel){
  const {NabraTTS}=await limited(import('https://cdn.jsdelivr.net/npm/nabra-tts@0.1.0/+esm'),45000,'تعذر تحميل مكتبة الصوت');
- voiceModel=await limited(NabraTTS.load({device:'wasm',dtype:'fp32',numThreads:1,onProgress:()=>{}}),180000,'انتهت مهلة تحميل النموذج الصوتي');
+ voiceModel=await limited(NabraTTS.load({device:'wasm',dtype:'fp32',numThreads:1,onProgress:({loaded,total})=>{if(total)status('تحميل ملفات نموذج نور: '+Math.round(100*loaded/total)+'% …')}}),180000,'انتهت مهلة تحميل النموذج الصوتي');
  }
  const chunks=[];let rate=0;
  for(let i=0;i<plan.scenes.length;i++){
@@ -113,7 +116,7 @@ async function render(img,analysis,narr,ac){
  }finally{if(raf)cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);if(rec.state!=='inactive')rec.stop();if(started)try{source.stop()}catch{}source.disconnect();stream.getTracks().forEach(t=>t.stop());}
 }
 $('start').addEventListener('click',async()=>{
- if(busy||!image||!file)return;busy=true;$('start').disabled=true;$('photo').disabled=true;resetOutput();let ac;
+ if(busy||!image||!file)return;busy=true;$('start').disabled=true;$('photo').disabled=true;$('demo').disabled=true;resetOutput();let ac;
  try{
  if(!window.MediaRecorder||!cv.captureStream)throw new Error('المتصفح لا يدعم الإنتاج المحلي؛ جرّب Chrome حديثًا.');
  ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
@@ -129,5 +132,5 @@ $('start').addEventListener('click',async()=>{
  $('meta').textContent=plan.type+' · '+(narr.pcm.length/narr.rate).toFixed(1)+' ث · '+ext.toUpperCase()+' · 720 × 1280';
  progress(5,100,'اكتمل إنتاج الفيديو؛ استمع وشاهد النتيجة ثم نزّلها. لم تُستخدم خدمة توليد مدفوعة.');
  }catch(e){console.error(e);status('لم يكتمل الإنتاج: '+(e?.message||String(e))+' — يمكنك إعادة المحاولة.');$('start').textContent='إعادة المحاولة';}
- finally{if(ac)try{await ac.close()}catch{}busy=false;$('photo').disabled=false;$('start').disabled=false;}
+ finally{if(ac)try{await ac.close()}catch{}busy=false;$('photo').disabled=false;$('demo').disabled=false;$('start').disabled=false;}
 });
