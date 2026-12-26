@@ -71,3 +71,37 @@ verified. Model assets and the private reference are not committed. Use
 `model=free-auto` and only the image in POST /v1/jobs. The authenticated
 quality endpoint reports the OCR, intended script and observed transcription.
 Existing hosting, compute and storage costs are separate from API charges.
+
+### Noor cinematic preview (offline, experimental)
+
+The `cinematic-auto` engine combines two OCR passes, conservative product
+script generation, **A3S** (Arabic-UAE / Hanouf, Apache-2.0), Depth Anything V2
+Small (Apache-2.0), depth-aware 2.5D shots, local ASR screening and 1080×1920
+MP4 encoding. It preserves all artwork for text-rich posters, including prices,
+and is not a neural image-to-video engine. Initial A3S UAE voice inference on CPU
+was successful technically, but automatic pronunciation screening rejected its
+output. User listening and further tuning are required. No paid API is used.
+
+Provision a Python 3.11 environment containing torch CPU, qwen-tts 0.1.1,
+transformers 4.57.3, accelerate 1.12.0, onnxruntime, OpenCV headless 4.10,
+Pillow, faster-whisper and the other model dependencies. Provision the pinned
+A3S and Depth Anything models as indicated in the modules, Tesseract ara/eng,
+and FFmpeg. Configure absolute paths `STUDIO_CINEMATIC_PYTHON`,
+`STUDIO_CINEMATIC_A3S`, `STUDIO_CINEMATIC_DEPTH`, `STUDIO_CINEMATIC_TESSDATA`,
+`STUDIO_CINEMATIC_ASR`; set `STUDIO_CINEMATIC_ENABLED=1` only after host
+resource and asset verification. This needs a proper local CPU/GPU worker;
+shared PHP hosting is not an appropriate ML inference runtime.
+
+For Dubai Studio's existing PHP installation, `studio_ai_lab/hostinger/`
+contains an additive authenticated preview page and an optional pull-only
+worker. It uses the existing `core.php` identity and CSRF helpers. Place
+`noor-cinematic.php` and `noor-cinematic.js` beside the existing `core.php`,
+after PHP lint and staging review. Store the queue and a `config.php` with a
+SHA-256 hash of a randomly generated worker credential outside public_html at
+`.noor-cinematic-v1/`, with directory mode 0700 and config mode 0600.
+Never commit the worker credential, image data or model weights. The worker
+reads its credential from a private file and polls the queue via the existing
+HTTPS domain; it sends back only the matching job's preview and quality report.
+The UI refuses new jobs when the worker is offline, and does not automatically
+publish or switch to paid engines. The private worker is not an always-on free
+cloud GPU service; actual availability depends on an enrolled, running computer.
