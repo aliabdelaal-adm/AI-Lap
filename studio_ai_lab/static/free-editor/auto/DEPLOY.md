@@ -34,3 +34,7 @@ Serve .mjs as JavaScript and .wasm as application/wasm. The model is loaded with
 The recorder tests codec support and prefers H.264/AAC; browsers that only support VP9/Opus may produce MP4 or WebM with those codecs, so verify downstream compatibility. The voice is also exported as 24 kHz PCM WAV.
 
 Test with the built-in explicitly labelled demonstration image; it is not a real product. Verify at least one complete result by probing actual video and audio streams, duration, audio signal and frame rate.
+
+## Fixed-frame export
+
+Install the MIT-licensed browser wrapper `@ffmpeg/ffmpeg@0.12.15` and copy its `dist/esm/*.js` to `vendor/ffmpeg/`; preserve its license notices. The single-thread core `@ffmpeg/core@0.12.10` is downloaded directly from its public npm CDN package as static assets (not an inference service). The engine renders every 720x1280 frame independently and encodes 25fps H.264/AAC, with the original 24kHz WAV as audio. When the WASM encoder cannot load or fails, the interface displays the limitation and attempts the native recorder.

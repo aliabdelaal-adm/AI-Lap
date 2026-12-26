@@ -119,6 +119,37 @@ async function render(img,analysis,narr,ac){
  rec.stop();const blob=await limited(recorded,20000,'تعذر إنهاء الفيديو');if(blob.size<1000)throw new Error('ملف الفيديو فارغ');return {blob,mime:rec.mimeType||mime};
  }finally{if(raf)cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);if(rec.state!=='inactive')rec.stop();if(started)try{source.stop()}catch{}source.disconnect();stream.getTracks().forEach(t=>t.stop());}
 }
+async function renderFixed(img,analysis,narr){
+ const duration=narr.pcm.length/narr.rate,frames=Math.ceil(duration*FPS), visual=prepareVisual(img);
+ const {FFmpeg}=await limited(import('./vendor/ffmpeg/index.js'),30000,'تعذر تحميل واجهة الترميز');
+ const ff=new FFmpeg();let coreURL=null,wasmURL=null,loaded=false;
+ const cdn='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/';
+ async function blobURL(name,type){const r=await fetch(cdn+name,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw new Error('ملف ترميز غير متاح: '+name);return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type}));}
+ try {
+   progress(3,64,'تحميل محرك الترميز الثابت للمرة الأولى (ملفات عامة فقط)…');
+   [coreURL,wasmURL]=await Promise.all([blobURL('ffmpeg-core.js','text/javascript'),blobURL('ffmpeg-core.wasm','application/wasm')]);
+   await limited(ff.load({coreURL,wasmURL}),90000,'تعذر تشغيل محرك الترميز');loaded=true;
+   $('empty').hidden=true;cv.hidden=false;
+   // Render every frame independently rather than recording the realtime screen.
+   // Even a slow CPU therefore creates a fixed 25fps output without frame drops.
+   for(let i=0;i<frames;i++){
+     paint(img,analysis,narr.timeline,Math.min(i/FPS,duration-.001),visual);
+     const jpeg=await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('تعذر رسم الإطار')),'image/jpeg',.92));
+     await ff.writeFile('frame'+String(i).padStart(5,'0')+'.jpg',new Uint8Array(await jpeg.arrayBuffer()));
+     if(i%5===0)progress(3,64+Math.round(23*i/frames),'تركيب الإطارات الدقيقة '+(i+1)+' / '+frames+'…');
+   }
+   await ff.writeFile('voice.wav',new Uint8Array(await wavBlob(narr.pcm,narr.rate).arrayBuffer()));
+   progress(4,88,'ترميز MP4 بجودة H.264 وصوت AAC…');
+   ff.on('progress',({progress:p})=>{if(Number.isFinite(p))progress(4,88+Math.round(10*Math.max(0,Math.min(1,p))),'تجهيز MP4 … '+Math.round(100*Math.max(0,Math.min(1,p)))+'%')});
+   const code=await limited(ff.exec(['-framerate',String(FPS),'-i','frame%05d.jpg','-i','voice.wav','-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p','-r',String(FPS),'-threads','1','-c:a','aac','-b:a','128k','-movflags','+faststart','-t',duration.toFixed(3),'output.mp4']),240000,'انتهت مهلة ترميز الفيديو');
+   if(code!==0)throw new Error('تعذر ترميز H.264/AAC (الرمز '+code+')');
+   const bytes=await ff.readFile('output.mp4');if(!(bytes instanceof Uint8Array)||bytes.length<1000)throw new Error('ملف التصدير فارغ');
+   return {blob:new Blob([bytes],{type:'video/mp4'}),mime:'video/mp4',fixed:true};
+ } finally {
+   try{ff.terminate()}catch{};if(coreURL)URL.revokeObjectURL(coreURL);if(wasmURL)URL.revokeObjectURL(wasmURL);
+ }
+}
+
 $('start').addEventListener('click',async()=>{
  if(busy||!image||!file)return;busy=true;$('start').disabled=true;$('photo').disabled=true;$('demo').disabled=true;resetOutput();let ac;
  try{
@@ -129,12 +160,12 @@ $('start').addEventListener('click',async()=>{
  $('script').textContent=plan.scenes.map(s=>s[0]).join(' ');$('result').hidden=false;
  progress(2,33,'نور تبدأ توليد الصوت…');const narr=await narration(plan);
  const list=$('scenes');list.replaceChildren();for(const s of narr.timeline){const li=document.createElement('div'),title=document.createElement('strong'),time=document.createElement('span');title.textContent=s.caption;time.textContent=(s.end-s.start).toFixed(1)+' ث';li.append(title,time);list.append(li)}
- progress(3,64,'تركيب الصورة والصوت…');const result=await render(image,analysis,narr,ac);
+ progress(3,64,'تركيب الصورة والصوت…');let result;try{result=await renderFixed(image,analysis,narr)}catch(error){console.warn('Fixed-frame encoder unavailable; using realtime browser encoder.',error);status('تعذر الترميز الثابت؛ جاري محاولة التصدير بترميز المتصفح.');result=await render(image,analysis,narr,ac)}
  progress(4,96,'تجهيز ملف الفيديو والصوت للتحميل…');
  const ext=result.mime.includes('mp4')?'mp4':'webm';const url=URL.createObjectURL(result.blob),audioURL=URL.createObjectURL(wavBlob(narr.pcm,narr.rate));outputURLs.push(url,audioURL);
  $('download').href=url;$('download').download='dubai-studio-noor.'+ext;$('voice').href=audioURL;$('voice').download='noor-voice.wav';$('video').src=url;$('video').hidden=false;cv.hidden=true;$('actions').hidden=false;
- $('meta').textContent=plan.type+' · '+(narr.pcm.length/narr.rate).toFixed(1)+' ث · '+ext.toUpperCase()+' · 720 × 1280';
- progress(5,100,'اكتمل إنتاج الفيديو؛ استمع وشاهد النتيجة ثم نزّلها. لم تُستخدم خدمة توليد مدفوعة.');
+ $('meta').textContent=plan.type+' · '+(narr.pcm.length/narr.rate).toFixed(1)+' ث · '+ext.toUpperCase()+' · 720 × 1280 · '+(result.fixed?'25 fps · H.264/AAC':'ترميز المتصفح — قد تختلف السلاسة والتوافق');
+ progress(5,100,result.fixed?'اكتمل إنتاج الفيديو بترميز H.264/AAC ومعدل 25 إطارًا في الثانية. لم تُستخدم خدمة توليد مدفوعة.':'اكتمل الإنتاج بترميز المتصفح الاحتياطي. قد تقل السلاسة والتوافق على بعض المنصات.');
  }catch(e){console.error(e);status('لم يكتمل الإنتاج: '+(e?.message||String(e))+' — يمكنك إعادة المحاولة.');$('start').textContent='إعادة المحاولة';}
  finally{if(ac)try{await ac.close()}catch{}busy=false;$('photo').disabled=false;$('demo').disabled=false;$('start').disabled=false;}
 });
