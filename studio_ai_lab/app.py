@@ -44,8 +44,8 @@ def public_job(job: dict[str, Any]) -> dict[str, Any]:
         "created_at": job["created_at"],
         "updated_at": job["updated_at"],
         "progress": None,
-        "review_required": job["config"]["model"] == "free-auto",
-        "quality_report_url": (f"/v1/jobs/{job['id']}/quality" if job["status"] in {"succeeded","failed"} and job["config"]["model"] == "free-auto" else None),
+        "review_required": job["config"]["model"] in {"free-auto", "cinematic-auto"},
+        "quality_report_url": (f"/v1/jobs/{job['id']}/quality" if job["status"] in {"succeeded","failed"} and job["config"]["model"] in {"free-auto", "cinematic-auto"} else None),
         "error": job["error"],
         "output_url": (
             f"/v1/jobs/{job['id']}/output" if job["status"] == "succeeded" else None
@@ -213,14 +213,14 @@ def create_app(
         aspect: str = Form(default="portrait"),
         user_id: str = Depends(authenticated_user),
     ) -> dict[str, Any]:
-        if model not in {"free-auto", "local-ad", "infinitetalk"}:
+        if model not in {"free-auto", "cinematic-auto", "local-ad", "infinitetalk"}:
             raise HTTPException(status_code=422, detail="Unsupported local engine")
         if aspect not in ASPECTS:
             raise HTTPException(status_code=422, detail="Unsupported aspect ratio")
         if seed is not None and not 0 <= seed <= 2**32 - 1:
             raise HTTPException(status_code=422, detail="Invalid seed")
         scene = scene.strip()
-        if model == "free-auto":
+        if model in {"free-auto", "cinematic-auto"}:
             if audio is not None or product_image is not None or scene or aspect != "portrait":
                 raise HTTPException(status_code=422, detail="Free Auto accepts one image only and renders a portrait preview")
         else:
@@ -253,7 +253,7 @@ def create_app(
                 )
             config = {
                 "model": model,
-                "aspect": aspect if model in {"local-ad", "free-auto"} else None,
+                "aspect": aspect if model in {"local-ad", "free-auto", "cinematic-auto"} else None,
                 "scene": scene,
                 "seed": seed,
                 "engine_version": None,
@@ -314,7 +314,7 @@ def create_app(
     @app.get("/v1/jobs/{job_id}/quality")
     async def get_quality(job_id: str, user_id: str = Depends(authenticated_user)) -> dict[str, Any]:
         job = store.get(job_id, user_id)
-        if job is None or job["status"] not in {"succeeded", "failed"} or job["config"]["model"] != "free-auto":
+        if job is None or job["status"] not in {"succeeded", "failed"} or job["config"]["model"] not in {"free-auto", "cinematic-auto"}:
             raise HTTPException(status_code=404, detail="Quality report not found")
         report = user_directory(settings.data_dir, user_id) / "outputs" / job_id / "report.json"
         if not report.is_file():
