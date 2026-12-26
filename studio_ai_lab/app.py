@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 from studio_ai_lab.config import Settings
 from studio_ai_lab.engine import EngineUnavailable, UnconfiguredEngine, VideoEngine
+from studio_ai_lab.local_engines import ASPECTS, LocalEngineRouter
 from studio_ai_lab.media import make_private_directory, save_upload, user_directory
 from studio_ai_lab.store import JobStore
 
@@ -82,8 +83,8 @@ def create_app(
     settings = settings or Settings.from_env()
     make_private_directory(settings.data_dir)
     store = JobStore(settings.data_dir / "jobs.sqlite3")
-    video_engine = engine or UnconfiguredEngine()
-    app = FastAPI(title="Dubai Studio AI Lab", version="0.1.0")
+    video_engine = engine or LocalEngineRouter()
+    app = FastAPI(title="Dubai Studio AI Lab", version="0.2.0")
     app.state.settings = settings
     app.state.store = store
     app.state.engine = video_engine
@@ -95,7 +96,7 @@ def create_app(
                 status_code=503, detail="API authentication is not configured"
             )
         scheme, separator, supplied = (authorization or "").partition(" ")
-        if not separator or scheme.lower() != "bearer" or not supplied:
+        if not separator or scheme.lower() != "bearer" or not supplied or not supplied.isascii():
             raise HTTPException(
                 status_code=401,
                 detail="Authorization header required",
@@ -167,9 +168,9 @@ def create_app(
             store.fail(job_id, owner_id, str(exc))
         except asyncio.CancelledError:
             shutil.rmtree(output_dir, ignore_errors=True)
-        except Exception as exc:
+        except Exception:
             logger.exception("Video generation failed for job %s", job_id)
-            store.fail(job_id, owner_id, f"Video generation failed: {exc}")
+            store.fail(job_id, owner_id, "Video generation failed; check the server log.")
         finally:
             if app.state.worker_tasks.get(job_id) is worker_task:
                 app.state.worker_tasks.pop(job_id, None)
@@ -178,7 +179,14 @@ def create_app(
     async def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "video_engine_configured": not isinstance(video_engine, UnconfiguredEngine),
+            "video_engine_configured": (
+                any(item["configured"] for item in video_engine.capabilities())
+                if isinstance(video_engine, LocalEngineRouter)
+                else not isinstance(video_engine, UnconfiguredEngine)
+            ),
+            "engines": (
+                video_engine.capabilities() if isinstance(video_engine, LocalEngineRouter) else []
+            ),
         }
 
     @app.get("/v1/system/resources")
@@ -199,8 +207,16 @@ def create_app(
         audio: UploadFile = File(...),
         product_image: UploadFile | None = File(default=None),
         seed: int | None = Form(default=None),
+        model: str = Form(default="infinitetalk"),
+        aspect: str = Form(default="portrait"),
         user_id: str = Depends(authenticated_user),
     ) -> dict[str, Any]:
+        if model not in {"local-ad", "infinitetalk"}:
+            raise HTTPException(status_code=422, detail="Unsupported local engine")
+        if aspect not in ASPECTS:
+            raise HTTPException(status_code=422, detail="Unsupported aspect ratio")
+        if seed is not None and not 0 <= seed <= 2**32 - 1:
+            raise HTTPException(status_code=422, detail="Invalid seed")
         scene = scene.strip()
         if not scene:
             raise HTTPException(status_code=422, detail="Scene description is required")
@@ -227,7 +243,8 @@ def create_app(
                     )
                 )
             config = {
-                "model": "infinitetalk",
+                "model": model,
+                "aspect": aspect if model == "local-ad" else None,
                 "scene": scene,
                 "seed": seed,
                 "engine_version": None,

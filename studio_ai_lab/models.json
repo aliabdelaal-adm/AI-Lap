@@ -33,7 +33,7 @@
     "languages": "Arabic and Emirati Arabic support are unverified; the upstream example uses a Chinese Wav2Vec2 encoder.",
     "published_evidence": "Upstream describes audio-driven motion/lip synchronization and image/audio generation; claims are author-reported and have not been reproduced here.",
     "limitations": "Upstream notes color shift beyond about one minute for image-to-video and tradeoffs for long video-to-video control; no local quality test has been run.",
-    "integration_status": "planned",
+    "integration_status": "local CLI adapter implemented; GPU inference and Arabic quality unverified; disabled until explicitly configured",
     "downloaded": false
   },
   {
