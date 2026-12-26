@@ -41,6 +41,7 @@
       <div>
         <label for="model" id="model-label">محرك الإنتاج</label>
         <select name="model" id="model">
+          <option value="cinematic-auto" id="cinematic-label">نور — مونتاج سينمائي بعمق الصورة وصوت إماراتي</option>
           <option value="free-auto" id="auto-label">نور — إنتاج تلقائي من صورة واحدة</option>
           <option value="local-ad" id="cpu-label">إعلان متحرك محلي (CPU)</option>
           <option value="infinitetalk" id="gpu-label">InfiniteTalk — فيديو ناطق بالذكاء الاصطناعي (GPU)</option>
@@ -81,13 +82,13 @@
       title: "استديو الإعلانات", intro: "أنشئ إعلانًا من الصور والصوت على خادمك الحالي بدون خدمات API مدفوعة.",
       token: "رمز API", image: "الصورة الرئيسية (PNG أو JPEG أو WebP)", product: "صورة المنتج (اختيارية)",
       audio: "التسجيل الصوتي (0.5–60 ثانية، WAV أو MP3 أو M4A)", scene: "وصف المشهد", submit: "إرسال المهمة", toggle: "English", model: "محرك الإنتاج", cpu: "إعلان متحرك محلي (CPU)", gpu: "InfiniteTalk — فيديو ناطق بالذكاء الاصطناعي (GPU)", aspect: "مقاس الفيديو", portrait: "عمودي 9:16", landscape: "أفقي 16:9", square: "مربع 1:1",
-      auto: "نور — إنتاج تلقائي من صورة واحدة", autoNote: "تحليل محلي، نص آلي، صوت اصطناعي، وتحريك الصورة. لا خدمات مدفوعة؛ المعاينة الصوتية قبل النشر.", review: "معاينة غير معتمدة للنشر. يلزم الاستماع للتحقق من اللهجة والنطق.", cpuNote: "حركة كاميرا وصوت من ملفاتك؛ لا يولّد مشاهد جديدة ولا يحرك الشفاه. وصف المشهد للحفظ فقط.", gpuNote: "توليد صورة ناطقة باستخدام GPU محلي؛ لم يتم التحقق من جودة العربية بعد.", unavailable: "المحرك غير مُهيأ على الخادم.", ready: "المحرك مُهيأ.", checking: "جارٍ فحص المحركات...", download: "تنزيل الفيديو"
+      cinematic: "نور — مونتاج سينمائي بعمق الصورة وصوت إماراتي", cinematicNote: "محرك محلي: نموذج إماراتي، خريطة عمق، ثلاث لقطات ومونتاج 2.5D. يحتاج اختبار النطق قبل النشر.", auto: "نور — إنتاج تلقائي من صورة واحدة", autoNote: "تحليل محلي، نص آلي، صوت اصطناعي، وتحريك الصورة. لا خدمات مدفوعة؛ المعاينة الصوتية قبل النشر.", review: "معاينة غير معتمدة للنشر. يلزم الاستماع للتحقق من اللهجة والنطق.", cpuNote: "حركة كاميرا وصوت من ملفاتك؛ لا يولّد مشاهد جديدة ولا يحرك الشفاه. وصف المشهد للحفظ فقط.", gpuNote: "توليد صورة ناطقة باستخدام GPU محلي؛ لم يتم التحقق من جودة العربية بعد.", unavailable: "المحرك غير مُهيأ على الخادم.", ready: "المحرك مُهيأ.", checking: "جارٍ فحص المحركات...", download: "تنزيل الفيديو"
     },
     en: {
       title: "Advertising studio", intro: "Create a video from images and recorded audio on your own server, with no paid inference API.",
       token: "API token", image: "Main image (PNG, JPEG, or WebP)", product: "Product image (optional)",
       audio: "Recorded audio (0.5–60s, WAV, MP3, or M4A)", scene: "Scene description", submit: "Submit job", toggle: "العربية", model: "Production engine", cpu: "Local animated advertisement (CPU)", gpu: "InfiniteTalk — generative talking video (GPU)", aspect: "Aspect ratio", portrait: "Portrait 9:16", landscape: "Landscape 16:9", square: "Square 1:1",
-      auto: "Noor — automatic single-image production", autoNote: "Local OCR, script, synthetic voice and camera motion. No paid API; preview before publication.", review: "Preview, not approved for publication. Listen to confirm accent and pronunciation.", cpuNote: "Camera motion and audio from your uploads; no new AI scenes or lip sync. Scene description is saved as metadata only.", gpuNote: "Generative talking portrait on a local GPU. Arabic quality has not yet been verified.", unavailable: "Engine is not configured on the server.", ready: "Engine is configured.", checking: "Checking engines...", download: "Download video"
+      cinematic: "Noor — depth-aware cinematic montage and UAE voice", cinematicNote: "Local UAE voice, depth estimation and three-shot 2.5D montage. Pronunciation review before publication.", auto: "Noor — automatic single-image production", autoNote: "Local OCR, script, synthetic voice and camera motion. No paid API; preview before publication.", review: "Preview, not approved for publication. Listen to confirm accent and pronunciation.", cpuNote: "Camera motion and audio from your uploads; no new AI scenes or lip sync. Scene description is saved as metadata only.", gpuNote: "Generative talking portrait on a local GPU. Arabic quality has not yet been verified.", unavailable: "Engine is not configured on the server.", ready: "Engine is configured.", checking: "Checking engines...", download: "Download video"
     }
   };
   let language = "ar";
@@ -99,9 +100,10 @@
   function updateEngine() {
     const text = labels[language];
     const gpu = model.value === "infinitetalk";
-    const auto = model.value === "free-auto";
+    const cinematic = model.value === "cinematic-auto";
+    const auto = cinematic || model.value === "free-auto";
     const configured = engines?.find(engine => engine.id === model.value)?.configured;
-    document.querySelector("#engine-note").textContent = (auto ? text.autoNote : gpu ? text.gpuNote : text.cpuNote) + " — " + (engines ? (configured ? text.ready : text.unavailable) : text.checking);
+    document.querySelector("#engine-note").textContent = (cinematic ? text.cinematicNote : auto ? text.autoNote : gpu ? text.gpuNote : text.cpuNote) + " — " + (engines ? (configured ? text.ready : text.unavailable) : text.checking);
     document.querySelector("#product-field").hidden = gpu || auto;
     document.querySelector("#product").disabled = gpu || auto;
     document.querySelector("#aspect-field").hidden = gpu || auto;
@@ -130,7 +132,7 @@
       title: text.title, intro: text.intro, "token-label": text.token,
       "image-label": text.image, "product-label": text.product,
       "audio-label": text.audio, "scene-label": text.scene, submit: text.submit,
-      "model-label": text.model, "auto-label": text.auto, "cpu-label": text.cpu, "gpu-label": text.gpu,
+      "model-label": text.model, "auto-label": text.auto, "cinematic-label": text.cinematic, "cpu-label": text.cpu, "gpu-label": text.gpu,
       "aspect-label": text.aspect, "portrait-label": text.portrait,
       "landscape-label": text.landscape, "square-label": text.square, download: text.download
     })) document.getElementById(id).textContent = value;
@@ -150,7 +152,7 @@
     data.delete("audio");
     data.delete("product_image");
     data.append("image", document.querySelector("#image").files[0]);
-    if (model.value !== "free-auto") data.append("audio", document.querySelector("#audio").files[0]);
+    if (!["free-auto","cinematic-auto"].includes(model.value)) data.append("audio", document.querySelector("#audio").files[0]);
     else { data.delete("scene"); data.set("aspect", "portrait"); }
     const product = document.querySelector("#product").files[0];
     if (product && model.value === "local-ad") data.append("product_image", product);
