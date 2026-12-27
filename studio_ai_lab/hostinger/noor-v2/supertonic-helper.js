@@ -180,6 +180,7 @@ export class TextToSpeech {
             text_mask: textMaskTensor
         });
         const duration = Array.from(dpOutputs.duration.data);
+        dpOutputs.duration.dispose();
         
         // Apply speed factor to duration
         for (let i = 0; i < duration.length; i++) {
@@ -235,6 +236,9 @@ export class TextToSpeech {
             });
             
             const denoised = Array.from(vectorEstOutputs.denoised_latent.data);
+            vectorEstOutputs.denoised_latent.dispose();
+            xtTensor.dispose();
+            currentStepTensor.dispose();
             
             // Reshape to 3D
             const latentDim = xt[0].length;
@@ -263,7 +267,9 @@ export class TextToSpeech {
             latent: finalXtTensor
         });
         
-        const wav = Array.from(vocoderOutputs.wav_tts.data);
+        const wav = Float32Array.from(vocoderOutputs.wav_tts.data);
+        vocoderOutputs.wav_tts.dispose();
+        for (const tensor of [textIdsTensor, textMaskTensor, textEmb, latentMaskTensor, totalStepTensor, finalXtTensor]) tensor.dispose();
         
         return { wav, duration };
     }
@@ -287,7 +293,8 @@ export class TextToSpeech {
             } else {
                 const silenceLen = Math.floor(silenceDuration * this.sampleRate);
                 const silence = new Array(silenceLen).fill(0);
-                wavCat = [...wavCat, ...silence, ...wav];
+                const combined = new Float32Array(wavCat.length + silenceLen + wav.length);
+                combined.set(wavCat); combined.set(wav, wavCat.length + silenceLen); wavCat = combined;
                 durCat += duration[0] + silenceDuration;
             }
         }

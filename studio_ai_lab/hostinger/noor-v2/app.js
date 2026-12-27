@@ -56,7 +56,7 @@ async function readImages(bitmaps,id){
 }
 function synthesize(chunks,id){
  return new Promise((resolve,reject)=>{
-  worker=new Worker(local('./voice-worker.js'),{type:'module'});
+  worker=new Worker(local('./voice-worker.js?v=3'),{type:'module'});
   const timeout=setTimeout(()=>{if(worker)worker.terminate();reject(Error('انتهت مهلة نموذج الصوت المحلي. جرّب جهازًا بذاكرة أكبر.'));},420000);
   worker.onmessage=({data})=>{if(id!==generation){clearTimeout(timeout);reject(Error('CANCELLED'));return;}if(data.type==='status')status(data.message,data.percent,2);else if(data.type==='result'){clearTimeout(timeout);worker.terminate();worker=null;resolve(data);}else if(data.type==='error'){clearTimeout(timeout);worker.terminate();worker=null;reject(Error(data.message));}};
   worker.onerror=e=>{clearTimeout(timeout);if(worker){worker.terminate();worker=null;}reject(Error('خطأ في تشغيل نموذج الصوت المحلي: '+e.message));};
@@ -118,7 +118,7 @@ function drawTimeline(images,plan,time,duration){
  const fade=Math.min(1,time/.27,(duration-time)/.33);if(fade<1){ctx.fillStyle='rgba(6,11,20,'+(1-fade)+')';ctx.fillRect(0,0,W,H);}
 }
 async function encode(images,plan,mix,duration,id,ac){
- const formats=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const formats=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
  const mime=formats.find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('المتصفح لا يدعم تصدير الفيديو.');
  if(ac.state!=='running')await ac.resume();if(ac.state!=='running')throw Error('المتصفح أوقف الصوت.');
  const dest=ac.createMediaStreamDestination(),source=ac.createBufferSource();source.buffer=mix;source.connect(dest);

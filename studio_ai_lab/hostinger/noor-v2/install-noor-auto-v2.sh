@@ -10,15 +10,15 @@ mkdir -p "$stage/assets/vendor/ort" "$stage/assets/vendor/ocr/core" "$stage/asse
 base="https://raw.githubusercontent.com/aliabdelaal-adm/AI-Lap/$1/studio_ai_lab/hostinger/noor-v2"
 dl(){ curl -fsSL --retry 1 --connect-timeout 15 --max-time 300 "$1" -o "$2"; }
 dl "$base/noor-auto-v2.php" "$stage/noor-auto-v2.php"
-echo "1cc002fb19650ecf1a97d52e48e7ff2a9cfb4727edc9eff685a2c58c48fc398a  $stage/noor-auto-v2.php" | sha256sum -c -
+echo "087bc6d575b58f750530b3c47adf896d4de7f9ac3fbd6786b7115b7277d28d81  $stage/noor-auto-v2.php" | sha256sum -c -
 dl "$base/app.js" "$stage/assets/app.js"
-echo "376a339ea5e8cdcefd072f0e0dd7edd86d70bc7b253cebaacfbfaf46580cdf63  $stage/assets/app.js" | sha256sum -c -
+echo "f6aba273258d528593c6df32d89616cb3dec019253697f23ab3c3e7e70756aa6  $stage/assets/app.js" | sha256sum -c -
 dl "$base/style.css" "$stage/assets/style.css"
 echo "e0e6679fdf1b5533388390dd3be9d3520bb98c2b44863001674a95c34f2e0fd0  $stage/assets/style.css" | sha256sum -c -
 dl "$base/voice-worker.js" "$stage/assets/voice-worker.js"
-echo "687194c740933f26260db2af650086508f8efde1e0444f8640aaed1849e38897  $stage/assets/voice-worker.js" | sha256sum -c -
+echo "c61ca42707a995a4abb54295f97d5be8d76dc824494df9e254698f89a830eb5d  $stage/assets/voice-worker.js" | sha256sum -c -
 dl "$base/supertonic-helper.js" "$stage/assets/supertonic-helper.js"
-echo "731eed93595ba8efc8caef1c66ae445a53320ac69250b14627c5439da6014831  $stage/assets/supertonic-helper.js" | sha256sum -c -
+echo "b5d9f3f4954f0409eee6f837eb1defa21ba93b8bfad4b47edaf75585c76a29d4  $stage/assets/supertonic-helper.js" | sha256sum -c -
 dl "$base/supertonic-code-LICENSE.txt" "$stage/assets/supertonic-code-LICENSE.txt"
 echo "0dfe0d0ba84416fe3879d9a34f4909d8d0137c78d1e95834177b0414ac096fa2  $stage/assets/supertonic-code-LICENSE.txt" | sha256sum -c -
 dl "$base/music.mp3" "$stage/assets/music.mp3"
@@ -102,7 +102,7 @@ echo "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba  $stage/a
 echo "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6  $stage/assets/models/voice_styles/F2.json" | sha256sum -c -
 echo "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f  $stage/assets/models/LICENSE" | sha256sum -c -
 php -l "$stage/noor-auto-v2.php"
-printf "%s\n" "Options -Indexes" "<IfModule mod_headers.c>" "  Header set Cache-Control \"public, max-age=2592000\"" "</IfModule>" > "$stage/assets/.htaccess"
+printf "%s\n" "Options -Indexes" "AddType application/javascript .js .mjs" "AddType application/wasm .wasm" "AddType application/octet-stream .onnx .gz" "<IfModule mod_headers.c>" "  Header set Cache-Control \"public, max-age=2592000\"" "</IfModule>" > "$stage/assets/.htaccess"
 test ! -e public_html/noor-auto-v2 && test ! -e public_html/noor-auto-v2.php
 mv "$stage/assets" public_html/noor-auto-v2
 install -m 644 "$stage/noor-auto-v2.php" public_html/noor-auto-v2.php
