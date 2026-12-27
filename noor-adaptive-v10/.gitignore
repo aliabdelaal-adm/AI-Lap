@@ -1,0 +1,5 @@
+worker/reference.wav
+worker/local-token.txt
+worker/.venv/
+__pycache__/
+*.pyc
