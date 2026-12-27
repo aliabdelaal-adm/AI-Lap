@@ -1,5 +1,5 @@
-import {buildReading,humanNarration,bindHumanCatalog,setHumanReading,clearHumanReading,approvedImage,exactKey,mergeOCRRows} from './noor-human-v9.mjs?v=9';
-import {bindLocalVoice,referenceNarration,canGenerate} from './noor-reference-local.mjs?v=10';
+import {buildReading,approvedImage,exactKey,mergeOCRRows} from './noor-human-v9.mjs?v=9';
+import {bindLocalVoice,referenceNarration,canGenerate} from './noor-reference-local.mjs?v=11';
 const $=id=>document.getElementById(id);
 const cv=$('canvas'), ctx=cv.getContext('2d',{alpha:false});
 const W=cv.width,H=cv.height, FPS=25;
@@ -11,7 +11,7 @@ function progress(stage,percent,message){
  $('meter').style.width=percent+'%';$('meter').parentElement.setAttribute('aria-valuenow',String(percent));if(message)status(message);
 }
 function limited(promise, ms, label){let timeout; return Promise.race([promise,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timeout))}
-function resetOutput(){clearHumanReading();$('human-result').textContent='';$('scenes').replaceChildren();for(const url of outputURLs)URL.revokeObjectURL(url);outputURLs=[];$('video').pause();$('video').removeAttribute('src');$('video').load();$('video').hidden=true;$('canvas').hidden=true;$('empty').hidden=false;$('actions').hidden=true;$('result').hidden=true;$('ocr-panel').hidden=true;$('meta').textContent='إعلان عمودي مناسب للريلز والفيديوهات القصيرة';}
+function resetOutput(){$('human-result').textContent='';$('scenes').replaceChildren();for(const url of outputURLs)URL.revokeObjectURL(url);outputURLs=[];$('video').pause();$('video').removeAttribute('src');$('video').load();$('video').hidden=true;$('canvas').hidden=true;$('empty').hidden=false;$('actions').hidden=true;$('result').hidden=true;$('ocr-panel').hidden=true;$('meta').textContent='إعلان عمودي مناسب للريلز والفيديوهات القصيرة';}
 $('photo').addEventListener('change',e=>loadPhoto(e.target.files?.[0]));
 async function loadPhoto(selected){
  if(busy||!selected)return;file=null;image=null;$('start').disabled=true;
@@ -152,7 +152,7 @@ function paint(img,analysis,timeline,time,visual){
  drawPhoto(img,frame.x+inset,frame.y+inset,frame.w-2*inset,frame.h-2*inset,detail?'cover':'contain',detail?1.04+.14*ease:.95+.055*ease,detail?analysis.focusX:.5,detail?analysis.focusY:.5);ctx.restore();
  ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=2;rect(frame.x,frame.y,frame.w,frame.h,27);ctx.stroke();
  ctx.fillStyle=c;ctx.fillRect(51,82,62,5);ctx.textAlign='right';ctx.direction='rtl';ctx.fillStyle='#e6e8e9';ctx.font='bold 26px Tahoma,Arial,sans-serif';ctx.fillText('دبي استوديو',670,86);
- ctx.textAlign='center';ctx.fillStyle=c;ctx.font='bold 24px Tahoma,Arial,sans-serif';ctx.fillText('من التسجيل البشري المعتمد',W/2,915);
+ ctx.textAlign='center';ctx.fillStyle=c;ctx.font='bold 24px Tahoma,Arial,sans-serif';ctx.fillText('نور · تعليق صوتي مولّد من المرجع',W/2,915);
  ctx.save();ctx.translate(0,Math.max(0,16-110*t));ctx.globalAlpha=Math.min(1,.4+t*5);ctx.fillStyle='#fff';ctx.font='bold 38px Tahoma,Arial,sans-serif';let cap=[],line='';for(const word of scene.caption.split(/\s+/)){if(line&&ctx.measureText(line+' '+word).width>W-90){cap.push(line);line=word}else line+=(line?' ':'')+word}if(line)cap.push(line);if(cap.length>3){const page=Math.min(Math.ceil(cap.length/3)-1,Math.floor(t*Math.ceil(cap.length/3)));cap=cap.slice(page*3,page*3+3);}cap.forEach((v,j)=>ctx.fillText(v,W/2,968+j*47,W-90));ctx.restore();
  ctx.fillStyle='#b9c5cf';ctx.font='23px Tahoma,Arial,sans-serif';ctx.fillText('تفاصيل الصورة كما هي',W/2,1145);
  ctx.direction='ltr';timeline.forEach((s,j)=>{ctx.fillStyle=j<=i?c:'#4d5860';ctx.fillRect(46+j*159,1212,151,5)});
@@ -214,7 +214,7 @@ $('start').addEventListener('click',async()=>{
  const imageKey=globalThis.crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join(''):'';
  const saved=await approvedImage(imageKey),analysis=swatch(image);let ocr,plan,reading;
  if(saved){
-  progress(0,15,'هذه الصورة معتمدة سابقًا — استرجاع النص والتسجيل البشري مباشرة دون إعادة التعرف الضوئي…');
+  progress(0,15,'هذه الصورة معتمدة سابقًا — استرجاع النص المدقق دون إعادة القراءة الضوئية…');
   ocr={text:saved.transcript,lines:[],confidence:0};
   plan={name:saved.product||'',brand:!!saved.brand,price:saved.price??null,offer:!!saved.offer,type:'إعلان معتمد',scenes:[]};
   reading={imageKey,text:saved.transcript,key:saved.readingKey||'',required:[exactKey(saved.transcript)],ready:true,reviewRequired:false,uncertain:[]};
@@ -222,32 +222,30 @@ $('start').addEventListener('click',async()=>{
   progress(0,7,'نور تقرأ جميع سطور الإعلان المطبوعة…');ocr=await readAd(image);plan=getPlan('',ocr);
   reading={...buildReading(plan,ocr),imageKey};
  }
- progress(1,25,'نور ترتب جميع سطور الإعلان المقروءة في نص كامل…');$('ocr-panel').hidden=false;$('ocr-text').textContent=ocr.text.trim()||'لم يظهر نص قابل للقراءة بثقة.';$('ocr-info').textContent=saved?'نص بشري كامل معتمد سابقًا لهذه الصورة نفسها':[plan.brand?'العلامة: فاخر من الآخر':null,plan.name?'المنتج: '+plan.name:null,plan.price!==null?'السعر المكتوب: '+plan.price+' درهم':null,ocr.error?'تعذر تشغيل القراءة الآلية':('ثقة القراءة التقريبية: '+Math.round(ocr.confidence)+'%')].filter(Boolean).join(' · ');
+ progress(1,25,'نور ترتب جميع سطور الإعلان المقروءة في نص كامل…');$('ocr-panel').hidden=false;$('ocr-text').textContent=ocr.text.trim()||'لم يظهر نص قابل للقراءة بثقة.';$('ocr-info').textContent=saved?'نص كامل مدقق سابقًا لهذه الصورة نفسها':[plan.brand?'العلامة: فاخر من الآخر':null,plan.name?'المنتج: '+plan.name:null,plan.price!==null?'السعر المكتوب: '+plan.price+' درهم':null,ocr.error?'تعذر تشغيل القراءة الآلية':('ثقة القراءة التقريبية: '+Math.round(ocr.confidence)+'%')].filter(Boolean).join(' · ');
  $('script').textContent=reading.text||'لم يتم استخراج كلمات واضحة من الصورة؛ اختر صورة إعلان أوضح.';$('result').hidden=false;
- $('human-result').textContent=reading.reviewRequired?'توجد سطور منخفضة الثقة؛ راجعها قبل الإلقاء.':'جاري البحث عن تسجيل بشري مطابق للنص الكامل…';
- progress(2,33,'مطابقة التسجيل الأصلي أولًا…');let narr=await humanNarration(plan,reading,status);
- if(!narr&&canGenerate(reading)){narr=await referenceNarration(plan,reading,status);}
- if(!narr){
-   $('human-result').textContent=reading.ready?'النص غير واضح بالكامل أو يتجاوز الحد؛ راجع النص قبل الإلقاء أو استورد تسجيلًا أصليًا مطابقًا.':'تعذرت قراءة النص بثقة كافية؛ لا يمكن إنتاج تعليق صحيح من الصورة.';
-   if(reading.ready){setHumanReading(plan,reading);$('human-recording').hidden=false;}
-   status(reading.ready?'راجع النص منخفض الثقة أو الطويل، أو استورد تسجيلًا بشريًا كاملًا.':'الصورة غير واضحة؛ أعد رفع صورة يظهر فيها النص بوضوح.');
-   $('start').textContent='إعادة مطابقة التسجيل';return;
+ if(!canGenerate(reading)){
+   $('human-result').textContent='النص غير واضح بالكامل أو يتجاوز الحد؛ لن تُنتج نور صوتًا لنص غير موثوق.';
+   status('اختر صورة أوضح لتتم قراءة كل تفاصيل الإعلان. لا يوجد صوت بديل.');
+   $('start').textContent='إعادة المحاولة';return;
  }
- const isReference=narr.mode==='reference';
+ $('human-result').textContent='توليد تعليق جديد من مرجع نور المحدد…';
+ progress(2,33,'التحقق من مرجع نور في المحادثة وتوليد التعليق…');
+ const narr=await referenceNarration(plan,reading,status);
+ if(narr.mode!=='reference')throw Error('لم يُستخدم مرجع نور المحدد.');
  $('script').textContent=narr.selection.transcript;
- $('human-result').textContent=(isReference?'تعليق جديد مولّد محليًا من التسجيل الإماراتي المعتمد — راجع النطق':'تعليق بشري كامل محفوظ — اختيار تلقائي دون تسجيل جديد')+' · '+narr.sourceDuration.toFixed(1)+' ثانية';
+ $('human-result').textContent='تعليق مولّد محليًا من عينة نور المعتمدة — راجع النطق قبل النشر · '+narr.sourceDuration.toFixed(1)+' ثانية';
  const mixedNarr=narr;
  const list=$('scenes');list.replaceChildren();for(const s of narr.timeline){const li=document.createElement('div'),title=document.createElement('strong'),time=document.createElement('span');title.textContent=s.caption;time.textContent=(s.end-s.start).toFixed(1)+' ث';li.append(title,time);list.append(li)}
  progress(3,64,'تركيب الصورة والصوت…');let result;try{result=await renderFixed(image,analysis,mixedNarr)}catch(error){console.warn('Fixed-frame encoder unavailable; using realtime browser encoder.',error);status('تعذر الترميز الثابت؛ جاري محاولة التصدير بترميز المتصفح.');result=await render(image,analysis,mixedNarr,ac)}
  progress(4,96,'تجهيز ملف الفيديو والصوت للتحميل…');
  const ext=result.mime.includes('mp4')?'mp4':'webm';const url=URL.createObjectURL(result.blob),audioURL=URL.createObjectURL(wavBlob(narr.pcm,narr.rate));outputURLs.push(url,audioURL);
- $('download').href=url;$('download').download='dubai-studio-noor.'+ext;$('voice').href=audioURL;$('voice').download=isReference?'noor-reference-generated.wav':'noor-original-human-recording.wav';$('video').src=url;$('video').hidden=false;cv.hidden=true;$('actions').hidden=false;
- $('meta').textContent=(isReference?'صوت مولّد من المرجع المعتمد':'تسجيل بشري كامل مطابق')+' · '+plan.type+' · '+(narr.pcm.length/narr.rate).toFixed(1)+' ث · '+ext.toUpperCase()+' · 720 × 1280 · '+(result.fixed?'25 fps · H.264/AAC':'ترميز المتصفح — قد تختلف السلاسة والتوافق');
- progress(5,100,(isReference?'اكتمل الفيديو بصوت مولّد محليًا من المرجع المعتمد؛ راجع النطق قبل النشر.':'اكتمل الفيديو بالتسجيل البشري الكامل المعتمد.')+(result.fixed?'':' ترميز احتياطي؛ قد تختلف السلاسة والتوافق.'));
+ $('download').href=url;$('download').download='dubai-studio-noor.'+ext;$('voice').href=audioURL;$('voice').download='noor-conversation-generated.wav';$('video').src=url;$('video').hidden=false;cv.hidden=true;$('actions').hidden=false;
+ $('meta').textContent='صوت مولّد من عينة نور المحددة'+' · '+plan.type+' · '+(narr.pcm.length/narr.rate).toFixed(1)+' ث · '+ext.toUpperCase()+' · 720 × 1280 · '+(result.fixed?'25 fps · H.264/AAC':'ترميز المتصفح — قد تختلف السلاسة والتوافق');
+ progress(5,100,'اكتمل الفيديو بصوت مولّد من عينة نور المحددة؛ راجع النطق قبل النشر.'+(result.fixed?'':' ترميز احتياطي؛ قد تختلف السلاسة والتوافق.'));
  }catch(e){console.error(e);status('لم يكتمل الإنتاج: '+(e?.message||String(e))+' — يمكنك إعادة المحاولة.');$('start').textContent='إعادة المحاولة';}
  finally{if(ac)try{await ac.close()}catch{}busy=false;$('photo').disabled=false;$('demo').disabled=false;$('start').disabled=false;}
 });
 
 bindLocalVoice();
-// Original complete recordings remain eligible.
-bindHumanCatalog(()=>{if(!busy&&image&&file)$('start').click();});
+// No alternative voice or legacy stored narration may be selected.

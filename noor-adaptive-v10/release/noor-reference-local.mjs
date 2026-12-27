@@ -1,7 +1,7 @@
 import {RATE,validateSpeech,buildTimeline} from './noor-human-v9.mjs?v=9';
-export const REFERENCE_SHA='79df5dd8f55a403e758e33b13ed1dd44acae43661959c19c46e1b4d33a84371e';
+export const REFERENCE_SHA='3417152b03472d4c075bfb7f4f3c375085d90ac3191a18c094e2ea80e4499c82';
 const URL='http://127.0.0.1:8765/v1';
-const KEY='noor-v10-local-pairing';
+const KEY='noor-v11-local-pairing';
 let token='';
 export function setToken(value){token=String(value||'').trim();if(token.length<32)throw Error('رمز الربط المحلي غير صحيح');try{sessionStorage.setItem(KEY,token)}catch{}}
 export function getToken(){if(token)return token;try{return sessionStorage.getItem(KEY)||''}catch{return ''}}
@@ -11,7 +11,7 @@ export async function health(){
  catch{throw Error('محرك نور المحلي غير متصل، أو لم يسمح المتصفح بالاتصال المحلي. شغّل المحرك واسمح بالاتصال عند الطلب.')}
  if(!r.ok)throw Error('تعذر الربط بالمحرك المحلي؛ تحقق من الرمز.');
  const h=await r.json();
- if(h.reference_sha256!==REFERENCE_SHA||h.language!=='ar'||h.model!=='ChatterboxMultilingualTTS')throw Error('المحرك لا يستخدم المرجع الصوتي المعتمد.');
+ if(h.voice_profile!=='noor-conversation-v11'||h.reference_sha256!==REFERENCE_SHA||h.language!=='ar'||h.model!=='ChatterboxMultilingualTTS')throw Error('المحرك لا يستخدم المرجع الصوتي المعتمد.');
  if(h.state!=='ready')throw Error(h.state==='error'?'فشل تحميل نموذج الصوت المحلي؛ افحص سجل المحرك.':'محرك نور يحمّل النموذج الآن. انتظر حتى يجهز.');
  if(h.busy)throw Error('محرك نور ينتج إعلانًا آخر الآن.');
  return h;
@@ -25,7 +25,7 @@ export async function referenceNarration(plan,reading,onStatus=()=>{}){
  const script=reading.text.trim(),t=getToken();
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(script))),x=>x.toString(16).padStart(2,'0')).join('');
  const started=Date.now();
- onStatus('نور تولّد كلمات الإعلان الجديد من مرجع الصوت المعتمد…');
+ onStatus('نور تقرأ نص الإعلان الجديد بصوت المحادثة المرجعي…');
  const timer=setInterval(()=>onStatus('توليد صوت نور محليًا · '+Math.round((Date.now()-started)/1000)+' ثانية — لا يوجد اشتراك API. يرجى الانتظار.'),5000);
  try{
   const r=await fetch(URL+'/synthesize',{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({reference_sha256:REFERENCE_SHA,text:script}),signal:AbortSignal.timeout(900000)});

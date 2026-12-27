@@ -26,7 +26,8 @@ class WorkerTests(unittest.TestCase):
         t="مالح فاخر من الآخر. السعر ٩٠٫٥ درهم! خصم ٢٥٪. اطلب الآن من maleh.vip. "*20
         self.assertEqual(" ".join(split_text(t))," ".join(t.split()))
     def test_auth_and_origin(self):
-        self.assertEqual(self.call("GET","/v1/health")[0],200)
+        code,_,body=self.call("GET","/v1/health")
+        self.assertEqual(code,200); self.assertEqual(json.loads(body)["voice_profile"],"noor-conversation-v11")
         self.assertEqual(self.call("GET","/v1/health",origin="https://outside.example")[0],403)
         self.assertEqual(self.call("GET","/v1/health",token="wrong")[0],403)
         self.assertEqual(self.call("GET","/v1/health",host="outside.example")[0],403)
@@ -40,6 +41,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(headers["X-Noor-Reference"],REFERENCE_SHA)
             with wave.open(io.BytesIO(data)) as w:self.assertEqual(w.getframerate(),RATE)
         self.assertEqual(self.call("POST","/v1/synthesize",{"text":two,"reference_sha256":"incorrect"})[0],400)
+        self.assertEqual(self.call("POST","/v1/synthesize",{"text":two,"reference_sha256":"79df5dd8f55a403e758e33b13ed1dd44acae43661959c19c46e1b4d33a84371e"})[0],400)
     def test_unavailable_no_fallback(self):
         self.voice.state="error"
         try:self.assertEqual(self.call("POST","/v1/synthesize",{"text":"إعلان جديد","reference_sha256":REFERENCE_SHA})[0],503)

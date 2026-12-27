@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (!(Test-Path 'reference.wav')) { throw 'Copy the exact approved reference WAV as reference.wav' }
-if ((Get-FileHash 'reference.wav' -Algorithm SHA256).Hash.ToLower() -ne '79df5dd8f55a403e758e33b13ed1dd44acae43661959c19c46e1b4d33a84371e') {throw 'Wrong reference file'}
+if ((Get-FileHash 'reference.wav' -Algorithm SHA256).Hash.ToLower() -ne '3417152b03472d4c075bfb7f4f3c375085d90ac3191a18c094e2ea80e4499c82') {throw 'Wrong reference file'}
 $os = Get-CimInstance Win32_OperatingSystem
 if ($os.FreePhysicalMemory -lt 6MB) {throw 'Less than 6 GB free RAM. Close other software or use a better machine; no installation started.'}
 if (!(Test-Path '.venv\Scripts\python.exe')) {

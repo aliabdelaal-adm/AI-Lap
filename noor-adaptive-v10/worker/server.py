@@ -5,12 +5,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-REFERENCE_SHA = "79df5dd8f55a403e758e33b13ed1dd44acae43661959c19c46e1b4d33a84371e"
+REFERENCE_SHA = "3417152b03472d4c075bfb7f4f3c375085d90ac3191a18c094e2ea80e4499c82"
 ORIGIN = "https://dubaii.studio"
 MAX_BODY = 20000
 MAX_TEXT = 1800
 RATE = 24000
 MODEL_NAME = "ChatterboxMultilingualTTS"
+VOICE_PROFILE = "noor-conversation-v11"
 def split_text(text, limit=160):
     """Split only at whitespace; retain every written token, number and punctuation."""
     words = text.split()
@@ -111,7 +112,7 @@ def make_handler(voice,token):
             if not self.allowed(): self.respond(403,{"error":"Unauthorized"});return
             if self.path!="/v1/health": self.respond(404,{"error":"Not found"});return
             self.respond(200,{"state":voice.state,"model":MODEL_NAME,"reference_sha256":REFERENCE_SHA,
-                               "language":"ar","device":voice.device,"busy":voice.busy.locked()})
+                               "voice_profile":VOICE_PROFILE,"language":"ar","device":voice.device,"busy":voice.busy.locked()})
         def do_POST(self):
             if not self.allowed():self.respond(403,{"error":"Unauthorized"});return
             if self.path!="/v1/synthesize":self.respond(404,{"error":"Not found"});return
